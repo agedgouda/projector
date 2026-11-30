@@ -206,13 +206,14 @@ class Organization extends Model implements HasMedia
                 $config = $this->vector_config ?? [];
 
                 if (! empty($config['key'])) {
-                    config(["services.{$this->vector_driver}.key" => $config['key']]);
+                    config(["services.{$this->vector_driver}.embed_key" => $config['key']]);
                 }
                 if (! empty($config['model'])) {
-                    config(["services.{$this->vector_driver}.model" => $config['model']]);
+                    $embedModelKey = $this->vector_driver === 'ollama' ? 'embedding_model' : 'embed_model';
+                    config(["services.{$this->vector_driver}.{$embedModelKey}" => $config['model']]);
                 }
                 if (! empty($config['host'])) {
-                    config(["services.{$this->vector_driver}.host" => $config['host']]);
+                    config(["services.{$this->vector_driver}.embed_host" => $config['host']]);
                 }
             }
         }

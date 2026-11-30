@@ -3,6 +3,7 @@
 namespace App\Services\Ai\Drivers;
 
 use Exception;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -26,8 +27,8 @@ class GeminiLlmDriver extends AbstractLlmDriver
         // track task start dates.
         $includePredecessor = str_contains($userPrompt, '"predecessor"');
         $apiKey = config('services.gemini.key');
-        // Using Gemini 2.0 or 1.5 Flash for speed and schema support
-        $model = config('services.gemini.model', 'gemini-2.0-flash');
+        // A Flash model, for speed and schema support
+        $model = config('services.gemini.model', 'gemini-3.6-flash');
         $url = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key={$apiKey}";
 
         try {
@@ -62,7 +63,7 @@ class GeminiLlmDriver extends AbstractLlmDriver
                 'status' => 'success',
                 'content' => $useCustomSchema ? ($decoded ?? []) : ($decoded['items'] ?? []),
                 'input_tokens' => $usage['promptTokenCount'] ?? 0,
-                'output_tokens' => $usage['candidatesTokenCount'] ?? 0,
+                'output_tokens' => $this->outputTokens($response),
                 'driver' => 'gemini',
                 'model' => $model,
             ];
@@ -77,7 +78,7 @@ class GeminiLlmDriver extends AbstractLlmDriver
     public function completeFreeform(string $systemPrompt, string $userPrompt): array
     {
         $apiKey = config('services.gemini.key');
-        $model = config('services.gemini.model', 'gemini-2.0-flash');
+        $model = config('services.gemini.model', 'gemini-3.6-flash');
         $url = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key={$apiKey}";
 
         try {
@@ -106,7 +107,7 @@ class GeminiLlmDriver extends AbstractLlmDriver
                 'status' => 'success',
                 'content' => $data['candidates'][0]['content']['parts'][0]['text'] ?? '',
                 'input_tokens' => $usage['promptTokenCount'] ?? 0,
-                'output_tokens' => $usage['candidatesTokenCount'] ?? 0,
+                'output_tokens' => $this->outputTokens($response),
                 'driver' => 'gemini',
                 'model' => $model,
             ];
@@ -118,10 +119,21 @@ class GeminiLlmDriver extends AbstractLlmDriver
         }
     }
 
+    /**
+     * Thinking tokens are billed as output but reported separately.
+     */
+    private function outputTokens(Response $response): int
+    {
+        /** @var array{candidatesTokenCount?: int, thoughtsTokenCount?: int} $usage */
+        $usage = $response->json('usageMetadata') ?? [];
+
+        return ($usage['candidatesTokenCount'] ?? 0) + ($usage['thoughtsTokenCount'] ?? 0);
+    }
+
     public function getEmbedding(string $text): array
     {
         $apiKey = config('services.gemini.key');
-        $model = config('services.gemini.embed_model', 'text-embedding-004');
+        $model = config('services.gemini.embed_model', 'gemini-embedding-001');
         $url = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:embedContent?key={$apiKey}";
 
         try {

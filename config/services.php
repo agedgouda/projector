@@ -64,7 +64,7 @@ return [
 
     'openai' => [
         'key' => env('OPENAI_API_KEY'),
-        'model' => env('OPENAI_MODEL', 'gpt-4o-mini'),
+        'model' => env('OPENAI_MODEL', 'gpt-6-luna'),
         'embed_model' => env('OPENAI_EMBED_MODEL', 'text-embedding-3-small'),
     ],
 
@@ -74,8 +74,8 @@ return [
         // which Organization::applyDriverConfig() sets here at runtime. A shared key would be on
         // Google's unpaid tier, whose terms let Google train on and human-review submitted content.
         'key' => null,
-        'model' => env('GEMINI_MODEL', 'gemini-2.0-flash'),
-        'embed_model' => env('GEMINI_EMBED_MODEL', 'text-embedding-004'),
+        'model' => env('GEMINI_MODEL', 'gemini-3.6-flash'),
+        'embed_model' => env('GEMINI_EMBED_MODEL', 'gemini-embedding-001'),
     ],
 
     'ollama' => [
@@ -102,7 +102,7 @@ return [
     // The public demo (/demo): temporary sandbox accounts, see App\Services\Demo\DemoSandbox.
     'demo' => [
         'daily_sandbox_limit' => (int) env('DEMO_DAILY_SANDBOX_LIMIT', 100),
-        'llm_model' => env('DEMO_LLM_MODEL', 'gpt-4o-mini'),
+        'llm_model' => env('DEMO_LLM_MODEL', 'gpt-6-luna'),
     ],
 
     'vector_driver' => env('VECTOR_DRIVER', 'gemini'),

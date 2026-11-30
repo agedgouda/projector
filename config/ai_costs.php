@@ -6,6 +6,7 @@
  */
 return [
     'openai' => [
+        'gpt-6-luna' => ['input' => 0.10, 'output' => 0.50],
         'gpt-4o' => ['input' => 2.50, 'output' => 10.00],
         'gpt-4o-mini' => ['input' => 0.15, 'output' => 0.60],
         'gpt-4-turbo' => ['input' => 10.00, 'output' => 30.00],
@@ -16,13 +17,16 @@ return [
         'text-embedding-3-large' => ['input' => 0.13, 'output' => 0],
     ],
     'gemini' => [
+        // Doubles to 1.50 / 7.50 on January 1, 2027
+        'gemini-3.6-flash' => ['input' => 0.75, 'output' => 3.75],
+        'gemini-3.5-flash-lite' => ['input' => 0.30, 'output' => 2.50],
         'gemini-2.0-flash' => ['input' => 0.10, 'output' => 0.40],
         'gemini-2.0-flash-lite' => ['input' => 0.075, 'output' => 0.30],
         'gemini-1.5-flash' => ['input' => 0.075, 'output' => 0.30],
         'gemini-1.5-pro' => ['input' => 1.25, 'output' => 5.00],
         // Embeddings
         'text-embedding-004' => ['input' => 0.00, 'output' => 0],
-        'gemini-embedding-001' => ['input' => 0.00, 'output' => 0],
+        'gemini-embedding-001' => ['input' => 0.15, 'output' => 0],
     ],
     'anthropic' => [
         'claude-opus-4-6' => ['input' => 15.00, 'output' => 75.00],

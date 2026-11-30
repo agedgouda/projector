@@ -11,11 +11,12 @@ class OllamaDriver implements VectorDriver
 {
     public function getEmbedding(string $text): array
     {
-        $host = config('services.ollama.host');
+        /** @var string|null $host */
+        $host = config('services.ollama.embed_host') ?? config('services.ollama.host');
 
         try {
             $response = Http::post("{$host}/api/embeddings", [
-                'model' => 'nomic-embed-text',
+                'model' => config()->string('services.ollama.embedding_model'),
                 'prompt' => $text,
             ]);
 

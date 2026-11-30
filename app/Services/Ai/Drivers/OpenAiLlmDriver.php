@@ -9,6 +9,11 @@ use Illuminate\Support\Facades\Log;
 
 class OpenAiLlmDriver implements LlmDriver, VectorDriver
 {
+    /**
+     * Matches the documents.embedding and org_documents.embedding columns.
+     */
+    private const EMBEDDING_DIMENSIONS = 1536;
+
     public function call(string $systemPrompt, string $userPrompt, ?array $responseSchema = null): array
     {
         $useCustomSchema = $responseSchema !== null;
@@ -125,10 +130,12 @@ class OpenAiLlmDriver implements LlmDriver, VectorDriver
             ];
         }
 
+        $model = config()->string('services.openai.model');
+
         $response = Http::withToken(config('services.openai.key'))
             ->timeout(240)
             ->post('https://api.openai.com/v1/chat/completions', [
-                'model' => config('services.openai.model', 'gpt-4o-mini'),
+                'model' => $model,
                 'messages' => [
                     ['role' => 'system', 'content' => $systemPrompt],
                     ['role' => 'user', 'content' => $userPrompt],
@@ -137,7 +144,7 @@ class OpenAiLlmDriver implements LlmDriver, VectorDriver
                     'type' => 'json_schema',
                     'json_schema' => $jsonSchema,
                 ],
-                'temperature' => 0.7,
+                ...$this->samplingOptions($model),
             ]);
 
         if ($response->failed()) {
@@ -153,21 +160,23 @@ class OpenAiLlmDriver implements LlmDriver, VectorDriver
             'input_tokens' => $usage['prompt_tokens'] ?? 0,
             'output_tokens' => $usage['completion_tokens'] ?? 0,
             'driver' => 'openai',
-            'model' => config('services.openai.model', 'gpt-4o-mini'),
+            'model' => $model,
         ];
     }
 
     public function completeFreeform(string $systemPrompt, string $userPrompt): array
     {
+        $model = config()->string('services.openai.model');
+
         $response = Http::withToken(config('services.openai.key'))
             ->timeout(240)
             ->post('https://api.openai.com/v1/chat/completions', [
-                'model' => config('services.openai.model', 'gpt-4o-mini'),
+                'model' => $model,
                 'messages' => [
                     ['role' => 'system', 'content' => $systemPrompt],
                     ['role' => 'user', 'content' => $userPrompt],
                 ],
-                'temperature' => 0.7,
+                ...$this->samplingOptions($model),
             ]);
 
         if ($response->failed()) {
@@ -182,16 +191,32 @@ class OpenAiLlmDriver implements LlmDriver, VectorDriver
             'input_tokens' => $usage['prompt_tokens'] ?? 0,
             'output_tokens' => $usage['completion_tokens'] ?? 0,
             'driver' => 'openai',
-            'model' => config('services.openai.model', 'gpt-4o-mini'),
+            'model' => $model,
         ];
+    }
+
+    /**
+     * Newer models reason by default, and OpenAI says not to send a temperature when they do.
+     *
+     * @return array{temperature?: float}
+     */
+    private function samplingOptions(string $model): array
+    {
+        return str_starts_with($model, 'gpt-4') || str_starts_with($model, 'gpt-3.5') ? ['temperature' => 0.7] : [];
     }
 
     public function getEmbedding(string $text): array
     {
-        $response = Http::withToken(config('services.openai.key'))
+        /** @var string|null $apiKey */
+        $apiKey = config('services.openai.embed_key') ?? config('services.openai.key');
+        $model = config()->string('services.openai.embed_model');
+
+        $response = Http::withToken((string) $apiKey)
             ->post('https://api.openai.com/v1/embeddings', [
-                'model' => 'text-embedding-3-small',
+                'model' => $model,
                 'input' => $text,
+                // Only the text-embedding-3 models accept a size
+                ...(str_starts_with($model, 'text-embedding-3') ? ['dimensions' => self::EMBEDDING_DIMENSIONS] : []),
             ]);
 
         if ($response->failed()) {

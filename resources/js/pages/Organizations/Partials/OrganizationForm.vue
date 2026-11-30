@@ -106,8 +106,8 @@ const keyPlaceholder = computed(() => {
 
 const defaultModelPlaceholder = computed((): string => {
     const defaults: Record<string, string> = {
-        openai: 'gpt-4o-mini',
-        gemini: 'gemini-2.0-flash',
+        openai: 'gpt-6-luna',
+        gemini: 'gemini-3.6-flash',
         claude: 'claude-sonnet-4-6',
         ollama: 'deepseek-r1:8b',
     };
@@ -140,7 +140,7 @@ const vectorKeyPlaceholder = computed(() => {
 const vectorDefaultModelPlaceholder = computed((): string => {
     const defaults: Record<string, string> = {
         openai: 'text-embedding-3-small',
-        gemini: 'text-embedding-004',
+        gemini: 'gemini-embedding-001',
         ollama: 'nomic-embed-text',
     };
     return defaults[form.vector_driver] ?? '';

@@ -60,7 +60,7 @@ it('creates a sandbox with three meeting transcripts and signs the visitor in', 
     $organization = $visitor->organizations()->sole();
     expect($organization->membership_tier)->toBe(Organization::TIER_DEMO)
         ->and($organization->llm_driver)->toBe('openai')
-        ->and($organization->llm_config)->toBe(['model' => 'gpt-4o-mini'])
+        ->and($organization->llm_config)->toBe(['model' => 'gpt-6-luna'])
         ->and($organization->pivot->role)->toBe('org-admin')
         ->and($organization->users()->count())->toBe(1 + 12);
 
@@ -87,7 +87,7 @@ it('runs demo AI on the demo model with the system OpenAI key', function () {
     $organization->applyDriverConfig();
 
     expect(config('services.llm_driver'))->toBe('openai')
-        ->and(config('services.openai.model'))->toBe('gpt-4o-mini')
+        ->and(config('services.openai.model'))->toBe('gpt-6-luna')
         ->and(config('services.openai.key'))->toBe('system-key');
 });
 

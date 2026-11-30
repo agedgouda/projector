@@ -10,12 +10,21 @@ use Illuminate\Support\Facades\Log;
 class GeminiDriver implements VectorDriver
 {
     /**
-     * Convert text into a 768-dimension vector using Gemini.
+     * Matches the documents.embedding and org_documents.embedding columns.
+     */
+    private const DIMENSIONS = 1536;
+
+    /**
+     * Convert text into a vector using Gemini.
+     *
+     * @return array<int, float>
      */
     public function getEmbedding(string $text): array
     {
-        $apiKey = config('services.gemini.key');
-        $baseUrl = 'https://generativelanguage.googleapis.com/v1beta/models/text-embedding-004:embedContent';
+        /** @var string|null $apiKey */
+        $apiKey = config('services.gemini.embed_key') ?? config('services.gemini.key');
+        $model = config()->string('services.gemini.embed_model');
+        $baseUrl = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:embedContent";
 
         try {
             $response = Http::post("{$baseUrl}?key={$apiKey}", [
@@ -24,6 +33,7 @@ class GeminiDriver implements VectorDriver
                         ['text' => $text],
                     ],
                 ],
+                'outputDimensionality' => self::DIMENSIONS,
             ]);
 
             if ($response->failed()) {
@@ -31,6 +41,7 @@ class GeminiDriver implements VectorDriver
             }
 
             // Gemini returns the vector under 'values'
+            /** @var array<int, float>|null $values */
             $values = $response->json('embedding.values');
 
             if (empty($values)) {
