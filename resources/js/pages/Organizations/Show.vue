@@ -109,6 +109,9 @@ const props = defineProps<{
     }[];
     dropboxAvailableFolders: { id: string; path: string }[];
     dropboxProjects: { id: string; name: string }[];
+    transcriptConnections: TranscriptConnectionSummary[];
+    transcriptSources: AiDriverOption[];
+    transcriptProjects: { id: string; name: string }[];
     status?: string;
 }>();
 
@@ -625,6 +628,9 @@ const submitInvite = (orgId: string) => {
                         :dropbox-bindings="dropboxBindings"
                         :dropbox-available-folders="dropboxAvailableFolders"
                         :dropbox-projects="dropboxProjects"
+                        :transcript-connections="transcriptConnections"
+                        :transcript-sources="transcriptSources"
+                        :transcript-projects="transcriptProjects"
                         :status="status"
                     />
                 </div>

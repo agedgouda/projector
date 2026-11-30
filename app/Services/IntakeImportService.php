@@ -33,10 +33,34 @@ class IntakeImportService
         ?CustomPromptMode $customPromptMode,
         array $metadata,
     ): RedirectResponse {
+        $result = $this->createIntake($project, $title, $recordingId, $content, $customPrompt, $customPromptMode, $metadata);
+
+        return redirect()
+            ->route('projects.documents.show', [$project, $result->target])
+            ->with('success', $result->message);
+    }
+
+    /**
+     * The redirect-free core of import(), for callers with no browser waiting on a response
+     * (e.g. IngestWebhookTranscript). $creatorId stands in for the authenticated user that
+     * Document's creating hook would otherwise fill creator_id from.
+     *
+     * @param  array<string, mixed>  $metadata
+     */
+    public function createIntake(
+        Project $project,
+        string $title,
+        ?string $recordingId,
+        ?string $content,
+        ?string $customPrompt,
+        ?CustomPromptMode $customPromptMode,
+        array $metadata,
+        ?int $creatorId = null,
+    ): ImportFinalizeResult {
         // Create a placeholder document immediately so the UI can track progress. Use
         // processed_at = now() temporarily to prevent the DocumentObserver from dispatching
         // ProcessDocumentAI before the content above has actually been filled in.
-        $document = $project->documents()->create([
+        $attributes = [
             'type' => config('workflow.intake_key'),
             'name' => $title,
             'content' => '',
@@ -44,14 +68,16 @@ class IntakeImportService
             'metadata' => $metadata,
             'custom_prompt' => $customPrompt,
             'custom_prompt_mode' => filled($customPrompt) ? $customPromptMode : null,
-        ]);
+        ];
+
+        if ($creatorId !== null) {
+            $attributes['creator_id'] = $creatorId;
+        }
+
+        $document = $project->documents()->create($attributes);
 
         ImportMeetingTranscript::dispatch($document, $recordingId, $content);
 
-        $result = $this->finalizer->finalize($project, $document);
-
-        return redirect()
-            ->route('projects.documents.show', [$project, $result->target])
-            ->with('success', $result->message);
+        return $this->finalizer->finalize($project, $document);
     }
 }

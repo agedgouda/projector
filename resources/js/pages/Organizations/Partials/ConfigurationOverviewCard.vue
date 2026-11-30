@@ -8,6 +8,10 @@ import {
     store as storeDropboxFolder,
 } from '@/actions/App/Http/Controllers/OrganizationDropboxFoldersController';
 import {
+    destroy as destroyTranscriptConnection,
+    store as storeTranscriptConnection,
+} from '@/actions/App/Http/Controllers/OrganizationTranscriptConnectionsController';
+import {
     destroy as destroySlackChannel,
     store as storeSlackChannel,
 } from '@/actions/App/Http/Controllers/OrganizationSlackChannelsController';
@@ -15,6 +19,7 @@ import {
     connect as connectSlack,
     disconnect as disconnectSlack,
 } from '@/actions/App/Http/Controllers/OrganizationSlackController';
+import InputError from '@/components/InputError.vue';
 import LogoUpload from '@/components/LogoUpload.vue';
 import MeetingProviderSetupModal from '@/components/MeetingProviderSetupModal.vue';
 import { Button } from '@/components/ui/button';
@@ -36,8 +41,9 @@ import {
     vectorDriverLabel,
 } from '@/lib/constants';
 import organizationRoutes from '@/routes/organizations/index';
+import { show as showProjectDocument } from '@/routes/projects/documents';
 import organizationPdfBrandingRoutes from '@/routes/organizations/pdf-branding/index';
-import { Form, router, useForm } from '@inertiajs/vue3';
+import { Form, Link, router, useForm } from '@inertiajs/vue3';
 import { ChevronDown, HelpCircle } from '@lucide/vue';
 import { computed, onMounted, ref } from 'vue';
 import { toast } from 'vue-sonner';
@@ -111,6 +117,9 @@ interface Props {
     dropboxBindings: DropboxBinding[];
     dropboxAvailableFolders: Folder[];
     dropboxProjects: Project[];
+    transcriptConnections: TranscriptConnectionSummary[];
+    transcriptSources: AiDriverOption[];
+    transcriptProjects: Project[];
     status?: string;
 }
 
@@ -127,7 +136,14 @@ const fromSelectValue = (value: string) =>
 
 // Only one section's sub-level details are shown at a time, directly in the card —
 // there's no more "Configure" button/dialog for these, so this is the sole way in.
-type Section = 'llm' | 'vector' | 'meeting' | 'slack' | 'dropbox' | 'branding';
+type Section =
+    | 'llm'
+    | 'vector'
+    | 'meeting'
+    | 'slack'
+    | 'dropbox'
+    | 'notetakers'
+    | 'branding';
 const openSection = ref<Section | null>(null);
 const toggleSection = (section: Section) => {
     openSection.value = openSection.value === section ? null : section;
@@ -148,6 +164,9 @@ const statusMessages: Record<string, string> = {
         "This server hasn't been configured with Dropbox app credentials yet.",
     'dropbox-folder-bound': 'Folder bound to project.',
     'dropbox-folder-unbound': 'Folder binding removed.',
+    'transcript-connection-added':
+        'Notetaker connected. New meetings will appear in the project.',
+    'transcript-connection-removed': 'Notetaker disconnected.',
 };
 
 const failureStatuses = [
@@ -466,6 +485,56 @@ const removeDropboxBinding = (binding: DropboxBinding) => {
             preserveScroll: true,
         },
     );
+};
+
+// Meeting Notetakers
+const transcriptConnectionForm = useForm({
+    source: props.transcriptSources[0]?.value ?? '',
+    project_id: '',
+    api_key: '',
+    content_preference: 'transcript',
+});
+
+const transcriptPreferenceLabels: Record<string, string> = {
+    transcript: 'Transcript (AI writes the notes)',
+    notes: "The notetaker's own notes",
+};
+
+const addTranscriptConnection = () => {
+    transcriptConnectionForm.post(
+        storeTranscriptConnection(props.organization.id).url,
+        {
+            preserveScroll: true,
+            onSuccess: () =>
+                transcriptConnectionForm.reset('api_key', 'project_id'),
+        },
+    );
+};
+
+const removeTranscriptConnection = (
+    connection: TranscriptConnectionSummary,
+) => {
+    router.delete(
+        destroyTranscriptConnection([props.organization.id, connection.id]).url,
+        { preserveScroll: true },
+    );
+};
+
+const formatReceivedAt = (value: string | null) =>
+    value
+        ? new Date(value).toLocaleString(undefined, {
+              dateStyle: 'medium',
+              timeStyle: 'short',
+          })
+        : null;
+
+const deliveryStatusLabels: Record<
+    TranscriptDeliverySummary['status'],
+    string
+> = {
+    received: 'Importing',
+    imported: 'Imported',
+    failed: 'Failed',
 };
 
 // PDF Branding
@@ -1240,6 +1309,292 @@ const meetingNeedsSetup = computed(() => {
                         >
                     </div>
                 </div>
+            </div>
+        </div>
+
+        <!-- Meeting Notetakers -->
+        <div class="py-4">
+            <div class="flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2">
+                    <button
+                        type="button"
+                        @click="toggleSection('notetakers')"
+                        class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+                    >
+                        <ChevronDown
+                            class="h-4 w-4 transition-transform"
+                            :class="{
+                                '-rotate-90': openSection !== 'notetakers',
+                            }"
+                        />
+                    </button>
+                    <span
+                        class="text-sm font-medium text-gray-700 dark:text-gray-300"
+                        >Meeting Notetakers</span
+                    >
+                </div>
+                <span
+                    class="text-sm font-medium text-gray-900 dark:text-gray-100"
+                    >{{
+                        transcriptConnections.length === 0
+                            ? 'None connected'
+                            : `${transcriptConnections.length} connected`
+                    }}</span
+                >
+            </div>
+
+            <div
+                v-if="openSection === 'notetakers'"
+                class="mt-4 space-y-4 rounded-lg bg-gray-50 p-4 dark:bg-gray-900/40"
+            >
+                <p class="text-sm text-muted-foreground">
+                    Finished meetings from a connected notetaker are imported
+                    into the chosen project automatically.
+                </p>
+
+                <div class="space-y-3">
+                    <p
+                        v-if="transcriptConnections.length === 0"
+                        class="text-sm text-muted-foreground"
+                    >
+                        No notetakers are connected yet.
+                    </p>
+                    <div
+                        v-for="connection in transcriptConnections"
+                        :key="connection.id"
+                        class="space-y-3 rounded-lg border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-gray-950"
+                    >
+                        <div class="flex items-center justify-between gap-4">
+                            <div class="space-y-0.5">
+                                <p
+                                    class="text-sm font-medium text-slate-900 dark:text-slate-100"
+                                >
+                                    {{ connection.source_label }} →
+                                    {{ connection.project.name }}
+                                </p>
+                                <p class="text-sm text-muted-foreground">
+                                    Imports
+                                    {{
+                                        transcriptPreferenceLabels[
+                                            connection.content_preference
+                                        ]?.toLowerCase()
+                                    }}
+                                    ·
+                                    {{
+                                        connection.last_received_at
+                                            ? `Last meeting ${formatReceivedAt(connection.last_received_at)}`
+                                            : 'Waiting for the first meeting'
+                                    }}
+                                </p>
+                            </div>
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                @click="removeTranscriptConnection(connection)"
+                                >Disconnect</Button
+                            >
+                        </div>
+
+                        <ul
+                            v-if="connection.deliveries.length > 0"
+                            class="divide-y divide-slate-100 border-t border-slate-100 dark:divide-white/5 dark:border-white/5"
+                        >
+                            <li
+                                v-for="delivery in connection.deliveries"
+                                :key="delivery.id"
+                                class="flex items-start justify-between gap-4 pt-2 text-sm [&:not(:first-child)]:pt-2"
+                            >
+                                <div class="min-w-0 space-y-0.5">
+                                    <Link
+                                        v-if="delivery.document_id"
+                                        :href="
+                                            showProjectDocument([
+                                                connection.project.id,
+                                                delivery.document_id,
+                                            ]).url
+                                        "
+                                        class="block truncate text-slate-900 hover:underline dark:text-slate-100"
+                                        >{{
+                                            delivery.title ?? 'Untitled meeting'
+                                        }}</Link
+                                    >
+                                    <p
+                                        v-else
+                                        class="truncate text-slate-900 dark:text-slate-100"
+                                    >
+                                        {{
+                                            delivery.title ?? 'Untitled meeting'
+                                        }}
+                                    </p>
+                                    <p
+                                        v-if="delivery.error"
+                                        class="text-xs text-red-600 dark:text-red-400"
+                                    >
+                                        {{ delivery.error }}
+                                    </p>
+                                </div>
+                                <div class="shrink-0 text-right">
+                                    <p
+                                        class="text-xs font-medium"
+                                        :class="{
+                                            'text-red-600 dark:text-red-400':
+                                                delivery.status === 'failed',
+                                            'text-slate-500':
+                                                delivery.status !== 'failed',
+                                        }"
+                                    >
+                                        {{
+                                            deliveryStatusLabels[
+                                                delivery.status
+                                            ]
+                                        }}
+                                    </p>
+                                    <p class="text-xs text-muted-foreground">
+                                        {{
+                                            formatReceivedAt(
+                                                delivery.received_at,
+                                            )
+                                        }}
+                                    </p>
+                                </div>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+
+                <form
+                    class="space-y-3 rounded-lg border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-gray-950"
+                    @submit.prevent="addTranscriptConnection"
+                >
+                    <p
+                        class="text-sm font-medium text-slate-900 dark:text-slate-100"
+                    >
+                        Connect A Notetaker
+                    </p>
+                    <p
+                        v-if="transcriptProjects.length === 0"
+                        class="text-sm text-muted-foreground"
+                    >
+                        Create a project first, then connect a notetaker to it.
+                    </p>
+                    <template v-else>
+                        <div class="flex flex-wrap items-center gap-3">
+                            <Select
+                                :model-value="transcriptConnectionForm.source"
+                                @update:model-value="
+                                    (v) =>
+                                        (transcriptConnectionForm.source =
+                                            v as string)
+                                "
+                            >
+                                <SelectTrigger
+                                    class="h-9 w-[160px] text-[13px]"
+                                >
+                                    <SelectValue placeholder="Notetaker…" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem
+                                        v-for="source in transcriptSources"
+                                        :key="source.value"
+                                        :value="source.value"
+                                        >{{ source.label }}</SelectItem
+                                    >
+                                </SelectContent>
+                            </Select>
+                            <Select
+                                :model-value="
+                                    transcriptConnectionForm.project_id ||
+                                    undefined
+                                "
+                                @update:model-value="
+                                    (v) =>
+                                        (transcriptConnectionForm.project_id =
+                                            v as string)
+                                "
+                            >
+                                <SelectTrigger
+                                    class="h-9 w-[220px] text-[13px]"
+                                >
+                                    <SelectValue
+                                        placeholder="Select a project…"
+                                    />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem
+                                        v-for="project in transcriptProjects"
+                                        :key="project.id"
+                                        :value="project.id"
+                                        >{{ project.name }}</SelectItem
+                                    >
+                                </SelectContent>
+                            </Select>
+                            <Select
+                                :model-value="
+                                    transcriptConnectionForm.content_preference
+                                "
+                                @update:model-value="
+                                    (v) =>
+                                        (transcriptConnectionForm.content_preference =
+                                            v as string)
+                                "
+                            >
+                                <SelectTrigger
+                                    class="h-9 w-[260px] text-[13px]"
+                                >
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem
+                                        v-for="(
+                                            label, value
+                                        ) in transcriptPreferenceLabels"
+                                        :key="value"
+                                        :value="value"
+                                        >{{ label }}</SelectItem
+                                    >
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <InputError
+                            :message="
+                                transcriptConnectionForm.errors.source ||
+                                transcriptConnectionForm.errors.project_id ||
+                                transcriptConnectionForm.errors
+                                    .content_preference
+                            "
+                        />
+                        <div class="space-y-1.5">
+                            <Label for="transcript-api-key">API key</Label>
+                            <Input
+                                id="transcript-api-key"
+                                v-model="transcriptConnectionForm.api_key"
+                                type="password"
+                                autocomplete="off"
+                                class="h-9 max-w-md text-[13px]"
+                            />
+                            <p class="text-xs text-muted-foreground">
+                                In Fathom, go to Settings → API Access and
+                                generate a key. Projector registers the webhook
+                                for you.
+                            </p>
+                            <InputError
+                                :message="
+                                    transcriptConnectionForm.errors.api_key
+                                "
+                            />
+                        </div>
+                        <Button
+                            type="submit"
+                            :disabled="
+                                !transcriptConnectionForm.source ||
+                                !transcriptConnectionForm.project_id ||
+                                !transcriptConnectionForm.api_key ||
+                                transcriptConnectionForm.processing
+                            "
+                            >Connect</Button
+                        >
+                    </template>
+                </form>
             </div>
         </div>
 

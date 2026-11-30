@@ -31,6 +31,7 @@ use App\Http\Controllers\OrganizationRegistrationController;
 use App\Http\Controllers\OrganizationSetupController;
 use App\Http\Controllers\OrganizationSlackChannelsController;
 use App\Http\Controllers\OrganizationSlackController;
+use App\Http\Controllers\OrganizationTranscriptConnectionsController;
 use App\Http\Controllers\OrgDocumentController;
 use App\Http\Controllers\OrgDocumentImportController;
 use App\Http\Controllers\PendingImportController;
@@ -325,6 +326,13 @@ Route::middleware(['auth'])->group(function () {
         ->name('organizations.dropbox.folders.store');
     Route::delete('/organizations/{organization}/dropbox/folders/{binding}', [OrganizationDropboxFoldersController::class, 'destroy'])
         ->name('organizations.dropbox.folders.destroy');
+
+    // Meeting notetakers (Fathom, …) that push finished meetings into a project by webhook —
+    // see TranscriptWebhookController for the public endpoint they post to.
+    Route::post('/organizations/{organization}/transcript-connections', [OrganizationTranscriptConnectionsController::class, 'store'])
+        ->name('organizations.transcript-connections.store');
+    Route::delete('/organizations/{organization}/transcript-connections/{connection}', [OrganizationTranscriptConnectionsController::class, 'destroy'])
+        ->name('organizations.transcript-connections.destroy');
 
     Route::prefix('organizations/{organization}/documents')->name('organizations.documents.')->group(function () {
         Route::get('/create', [OrgDocumentController::class, 'create'])->name('create');

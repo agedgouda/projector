@@ -1,0 +1,22 @@
+<?php
+
+namespace App\Services\TranscriptWebhooks;
+
+use App\Contracts\TranscriptWebhookAdapter;
+use App\Enums\TranscriptSource;
+use App\Services\TranscriptWebhooks\Adapters\FathomAdapter;
+
+/**
+ * Maps each TranscriptSource to its adapter — the webhook counterpart to
+ * MeetingTranscriptService::driver(). Resolved through the container so adapters can be
+ * swapped out in tests.
+ */
+class TranscriptWebhookAdapterResolver
+{
+    public function for(TranscriptSource $source): TranscriptWebhookAdapter
+    {
+        return match ($source) {
+            TranscriptSource::Fathom => app(FathomAdapter::class),
+        };
+    }
+}

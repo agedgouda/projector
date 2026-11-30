@@ -542,4 +542,12 @@ class Organization extends Model implements HasMedia
     {
         return $this->hasOne(DropboxWorkspace::class);
     }
+
+    /**
+     * @return HasMany<TranscriptConnection, $this>
+     */
+    public function transcriptConnections(): HasMany
+    {
+        return $this->hasMany(TranscriptConnection::class);
+    }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\TranscriptSource;
 use App\Http\Requests\OrganizationRequest;
 use App\Http\Requests\UpdateOrganizationTierRequest;
 use App\Models\AiUsageLog;
@@ -13,6 +14,8 @@ use App\Models\OrganizationInvitation;
 use App\Models\Project;
 use App\Models\SlackChannelBinding;
 use App\Models\SlackWorkspace;
+use App\Models\TranscriptConnection;
+use App\Models\TranscriptDelivery;
 use App\Models\User;
 use App\Services\Dropbox\DropboxApiClient;
 use App\Services\MembershipGuard;
@@ -195,6 +198,9 @@ class OrganizationController extends Controller
             'dropboxBindings' => $dropboxBindings,
             'dropboxAvailableFolders' => $dropboxAvailableFolders,
             'dropboxProjects' => $dropboxWorkspace ? Project::visibleTo($user, $currentOrg->id)->where('inactive', false)->orderBy('name')->get(['id', 'name']) : [],
+            'transcriptConnections' => $canConfigure ? $this->transcriptConnectionData($currentOrg) : [],
+            'transcriptSources' => collect(TranscriptSource::cases())->map(fn (TranscriptSource $source) => ['value' => $source->value, 'label' => $source->label()])->values(),
+            'transcriptProjects' => $canConfigure ? Project::visibleTo($user, $currentOrg->id)->where('inactive', false)->orderBy('name')->get(['id', 'name']) : [],
             'status' => session('status'),
         ]);
     }
@@ -273,6 +279,42 @@ class OrganizationController extends Controller
         }
 
         return [$bindingData, $availableFolders];
+    }
+
+    /**
+     * The meeting notetaker connections the Configuration tab lists, each with its five most
+     * recent deliveries so a user can see whether — and why not — a meeting arrived.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function transcriptConnectionData(Organization $organization): array
+    {
+        return $organization->transcriptConnections()
+            ->with([
+                'project:id,name',
+                'deliveries' => fn ($query) => $query->latest()->limit(5),
+            ])
+            ->latest()
+            ->get()
+            ->map(fn (TranscriptConnection $connection) => [
+                'id' => $connection->id,
+                'source' => $connection->source->value,
+                'source_label' => $connection->source->label(),
+                'content_preference' => $connection->content_preference->value,
+                'last_received_at' => $connection->last_received_at?->toIso8601String(),
+                'project' => ['id' => $connection->project->id, 'name' => $connection->project->name],
+                'deliveries' => $connection->deliveries->map(fn (TranscriptDelivery $delivery) => [
+                    'id' => $delivery->id,
+                    'title' => $delivery->title,
+                    'status' => $delivery->status->value,
+                    'content_kind' => $delivery->content_kind?->value,
+                    'error' => $delivery->error,
+                    'document_id' => $delivery->document_id,
+                    'received_at' => $delivery->created_at?->toIso8601String(),
+                ])->values()->all(),
+            ])
+            ->values()
+            ->all();
     }
 
     /**

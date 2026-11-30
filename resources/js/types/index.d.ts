@@ -336,6 +336,24 @@ declare global {
         value: string;
         label: string;
     }
+    export interface TranscriptDeliverySummary {
+        id: string;
+        title: string | null;
+        status: 'received' | 'imported' | 'failed';
+        content_kind: 'transcript' | 'notes' | null;
+        error: string | null;
+        document_id: string | null;
+        received_at: string | null;
+    }
+    export interface TranscriptConnectionSummary {
+        id: string;
+        source: string;
+        source_label: string;
+        content_preference: 'transcript' | 'notes';
+        last_received_at: string | null;
+        project: { id: string; name: string };
+        deliveries: TranscriptDeliverySummary[];
+    }
     export interface Organization {
         id: string; // UUID
         name: string;
