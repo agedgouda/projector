@@ -5,6 +5,7 @@ namespace App\Services\TranscriptWebhooks;
 use App\Contracts\TranscriptWebhookAdapter;
 use App\Enums\TranscriptSource;
 use App\Services\TranscriptWebhooks\Adapters\FathomAdapter;
+use App\Services\TranscriptWebhooks\Adapters\GranolaAdapter;
 
 /**
  * Maps each TranscriptSource to its adapter — the webhook counterpart to
@@ -17,6 +18,7 @@ class TranscriptWebhookAdapterResolver
     {
         return match ($source) {
             TranscriptSource::Fathom => app(FathomAdapter::class),
+            TranscriptSource::Granola => app(GranolaAdapter::class),
         };
     }
 }

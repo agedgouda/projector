@@ -199,7 +199,7 @@ class OrganizationController extends Controller
             'dropboxAvailableFolders' => $dropboxAvailableFolders,
             'dropboxProjects' => $dropboxWorkspace ? Project::visibleTo($user, $currentOrg->id)->where('inactive', false)->orderBy('name')->get(['id', 'name']) : [],
             'transcriptConnections' => $canConfigure ? $this->transcriptConnectionData($currentOrg) : [],
-            'transcriptSources' => collect(TranscriptSource::cases())->map(fn (TranscriptSource $source) => ['value' => $source->value, 'label' => $source->label()])->values(),
+            'transcriptSources' => collect(TranscriptSource::cases())->map(fn (TranscriptSource $source) => ['value' => $source->value, 'label' => $source->label(), 'api_key_help' => $source->apiKeyHelp()])->values(),
             'transcriptProjects' => $canConfigure ? Project::visibleTo($user, $currentOrg->id)->where('inactive', false)->orderBy('name')->get(['id', 'name']) : [],
             'status' => session('status'),
         ]);

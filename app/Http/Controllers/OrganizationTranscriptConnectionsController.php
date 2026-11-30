@@ -51,9 +51,12 @@ class OrganizationTranscriptConnectionsController extends Controller
             ]);
 
             return back()->withErrors([
-                'api_key' => in_array($e->response->status(), [401, 403], true)
-                    ? "{$source->label()} didn't accept that API key."
-                    : "{$source->label()} couldn't be reached. Try again in a moment.",
+                'api_key' => match (true) {
+                    in_array($e->response->status(), [401, 403], true) => "{$source->label()} didn't accept that API key.",
+                    $e->response->status() === 404 => "{$source->label()} webhooks aren't available for that account.",
+                    $e->response->status() === 429 || $e->response->serverError() => "{$source->label()} couldn't be reached. Try again in a moment.",
+                    default => "{$source->label()} refused to register the webhook.",
+                },
             ]);
         } catch (Throwable $e) {
             Log::warning('Failed to register meeting notetaker webhook', [

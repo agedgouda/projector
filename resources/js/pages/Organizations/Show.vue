@@ -110,7 +110,7 @@ const props = defineProps<{
     dropboxAvailableFolders: { id: string; path: string }[];
     dropboxProjects: { id: string; name: string }[];
     transcriptConnections: TranscriptConnectionSummary[];
-    transcriptSources: AiDriverOption[];
+    transcriptSources: TranscriptSourceOption[];
     transcriptProjects: { id: string; name: string }[];
     status?: string;
 }>();

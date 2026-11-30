@@ -54,12 +54,26 @@ class TranscriptWebhookController extends Controller
             ],
         );
 
-        if (! $delivery->wasRecentlyCreated) {
+        if (! $delivery->wasRecentlyCreated && ! $this->reopenFailed($delivery)) {
             return response()->json(['status' => 'duplicate']);
         }
 
         IngestWebhookTranscript::dispatch($delivery, $event->payload);
 
         return response()->json(['status' => 'accepted'], 202);
+    }
+
+    /**
+     * A failed delivery that never produced a document gets another chance when the vendor sends
+     * the meeting again — Granola can announce a shared note before its summary is readable. The
+     * conditional update makes sure only one of two simultaneous resends wins.
+     */
+    private function reopenFailed(TranscriptDelivery $delivery): bool
+    {
+        return TranscriptDelivery::query()
+            ->whereKey($delivery->id)
+            ->where('status', TranscriptDeliveryStatus::Failed)
+            ->whereNull('document_id')
+            ->update(['status' => TranscriptDeliveryStatus::Received, 'error' => null]) === 1;
     }
 }

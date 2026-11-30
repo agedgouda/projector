@@ -345,6 +345,11 @@ declare global {
         document_id: string | null;
         received_at: string | null;
     }
+    export interface TranscriptSourceOption {
+        value: string;
+        label: string;
+        api_key_help: string;
+    }
     export interface TranscriptConnectionSummary {
         id: string;
         source: string;

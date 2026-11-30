@@ -7,6 +7,7 @@ use App\Enums\TranscriptDeliveryStatus;
 use App\Models\TranscriptDelivery;
 use App\Services\IntakeImportService;
 use App\Services\TranscriptWebhooks\IncomingMeeting;
+use App\Services\TranscriptWebhooks\MeetingNotReadyException;
 use App\Services\TranscriptWebhooks\TranscriptWebhookAdapterResolver;
 use App\Services\TranscriptWebhooks\WebhookEvent;
 use Illuminate\Bus\Queueable;
@@ -30,12 +31,21 @@ class IngestWebhookTranscript implements ShouldQueue
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     /**
-     * Not retried: a failure after the document was created would import the meeting twice.
+     * Not retried by the queue: a failure after the document was created would import the
+     * meeting twice. Only a fetch that isn't ready yet is tried again (see RETRY_DELAYS).
      * The failure is recorded on the delivery instead, where the Configuration tab shows it.
      */
     public int $tries = 1;
 
-    public int $timeout = 120;
+    /**
+     * Under the queue's 90-second retry_after, so a slow fetch is never handed to a second worker.
+     */
+    public int $timeout = 80;
+
+    /**
+     * Seconds before each further attempt at a meeting the vendor couldn't provide yet.
+     */
+    public const RETRY_DELAYS = [60, 300, 900];
 
     /**
      * @param  array<string, mixed>  $payload
@@ -43,6 +53,7 @@ class IngestWebhookTranscript implements ShouldQueue
     public function __construct(
         public TranscriptDelivery $delivery,
         public array $payload,
+        public int $attempt = 1,
     ) {}
 
     public function handle(TranscriptWebhookAdapterResolver $adapters, IntakeImportService $intake): void
@@ -51,7 +62,20 @@ class IngestWebhookTranscript implements ShouldQueue
         $project = $connection->project;
 
         $event = new WebhookEvent($this->delivery->external_id, $this->delivery->title, $this->payload);
-        $meeting = $adapters->for($connection->source)->resolve($connection, $event, $connection->content_preference);
+
+        try {
+            $meeting = $adapters->for($connection->source)->resolve($connection, $event, $connection->content_preference);
+        } catch (MeetingNotReadyException $e) {
+            $delay = self::RETRY_DELAYS[$this->attempt - 1] ?? null;
+
+            if ($delay === null) {
+                throw $e;
+            }
+
+            self::dispatch($this->delivery, $this->payload, $this->attempt + 1)->delay($delay);
+
+            return;
+        }
 
         if ($meeting === null) {
             $this->delivery->update([
@@ -73,6 +97,7 @@ class IngestWebhookTranscript implements ShouldQueue
             : $this->createNotesDocument($meeting, $metadata, $connection->created_by_user_id);
 
         $this->delivery->update([
+            'title' => $this->delivery->title ?? mb_substr($meeting->title, 0, 255),
             'status' => TranscriptDeliveryStatus::Imported,
             'content_kind' => $meeting->kind,
             'document_id' => $documentId,

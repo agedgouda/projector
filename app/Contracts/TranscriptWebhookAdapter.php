@@ -5,6 +5,7 @@ namespace App\Contracts;
 use App\Enums\TranscriptContentPreference;
 use App\Models\TranscriptConnection;
 use App\Services\TranscriptWebhooks\IncomingMeeting;
+use App\Services\TranscriptWebhooks\MeetingNotReadyException;
 use App\Services\TranscriptWebhooks\WebhookEvent;
 use Illuminate\Http\Request;
 
@@ -30,6 +31,8 @@ interface TranscriptWebhookAdapter
     /**
      * Turn a parsed event into the content to import, honoring the connection's preference when
      * the vendor sent both kinds, or null when the delivery carried nothing importable.
+     *
+     * @throws MeetingNotReadyException when the vendor may be able to provide it later
      */
     public function resolve(TranscriptConnection $connection, WebhookEvent $event, TranscriptContentPreference $preference): ?IncomingMeeting;
 

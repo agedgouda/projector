@@ -111,6 +111,32 @@ it('shows a retry error when fathom is down', function () {
     expect(TranscriptConnection::count())->toBe(0);
 });
 
+it('explains other registration failures', function (int $status, string $message) {
+    Http::fake(['public-api.granola.ai/v1/webhook-endpoints' => Http::response([], $status)]);
+
+    connectFathom($this, ['source' => 'granola'])->assertSessionHasErrors(['api_key' => $message]);
+
+    expect(TranscriptConnection::count())->toBe(0);
+})->with([
+    [404, "Granola webhooks aren't available for that account."],
+    [400, 'Granola refused to register the webhook.'],
+    [429, "Granola couldn't be reached. Try again in a moment."],
+]);
+
+it('registers a granola webhook and stores the connection', function () {
+    Http::fake([
+        'public-api.granola.ai/v1/webhook-endpoints' => Http::response(['id' => 'whe_AbCdEfGhIjKlMn', 'signing_secret' => $this->vendorSecret], 201),
+    ]);
+
+    connectFathom($this, ['source' => 'granola'])->assertSessionHasNoErrors();
+
+    $connection = TranscriptConnection::sole();
+
+    expect($connection->source)->toBe(TranscriptSource::Granola)
+        ->and($connection->signing_secret)->toBe($this->vendorSecret)
+        ->and($connection->vendor_webhook_id)->toBe('whe_AbCdEfGhIjKlMn');
+});
+
 it('requires a source, project, api key and content preference', function () {
     Http::fake();
 

@@ -118,7 +118,7 @@ interface Props {
     dropboxAvailableFolders: Folder[];
     dropboxProjects: Project[];
     transcriptConnections: TranscriptConnectionSummary[];
-    transcriptSources: AiDriverOption[];
+    transcriptSources: TranscriptSourceOption[];
     transcriptProjects: Project[];
     status?: string;
 }
@@ -494,6 +494,13 @@ const transcriptConnectionForm = useForm({
     api_key: '',
     content_preference: 'transcript',
 });
+
+const transcriptApiKeyHelp = computed(
+    () =>
+        props.transcriptSources.find(
+            (source) => source.value === transcriptConnectionForm.source,
+        )?.api_key_help,
+);
 
 const transcriptPreferenceLabels: Record<string, string> = {
     transcript: 'Transcript (AI writes the notes)',
@@ -1482,9 +1489,12 @@ const meetingNeedsSetup = computed(() => {
                             <Select
                                 :model-value="transcriptConnectionForm.source"
                                 @update:model-value="
-                                    (v) =>
-                                        (transcriptConnectionForm.source =
-                                            v as string)
+                                    (v) => {
+                                        transcriptConnectionForm.source =
+                                            v as string;
+                                        transcriptConnectionForm.api_key = '';
+                                        transcriptConnectionForm.clearErrors();
+                                    }
                                 "
                             >
                                 <SelectTrigger
@@ -1573,9 +1583,7 @@ const meetingNeedsSetup = computed(() => {
                                 class="h-9 max-w-md text-[13px]"
                             />
                             <p class="text-xs text-muted-foreground">
-                                In Fathom, go to Settings → API Access and
-                                generate a key. Projector registers the webhook
-                                for you.
+                                {{ transcriptApiKeyHelp }}
                             </p>
                             <InputError
                                 :message="

@@ -3,6 +3,7 @@
 use App\Enums\MeetingContentKind;
 use App\Enums\TranscriptContentPreference;
 use App\Enums\TranscriptDeliveryStatus;
+use App\Enums\TranscriptSource;
 use App\Jobs\ImportMeetingTranscript;
 use App\Jobs\IngestWebhookTranscript;
 use App\Jobs\ProcessDocumentAI;
@@ -13,8 +14,10 @@ use App\Models\Project;
 use App\Models\TranscriptConnection;
 use App\Models\TranscriptDelivery;
 use App\Models\User;
+use App\Services\TranscriptWebhooks\MeetingNotReadyException;
 use App\Services\TranscriptWebhooks\StandardWebhooksVerifier;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -274,4 +277,85 @@ it('marks the delivery failed when it has neither a transcript nor notes', funct
     expect($delivery->status)->toBe(TranscriptDeliveryStatus::Failed)
         ->and($delivery->error)->toBe('The delivery had no transcript or meeting notes.')
         ->and(Document::where('project_id', $this->project->id)->count())->toBe(0);
+});
+
+// ── Granola: retries and resends ────────────────────────────────────────────
+
+/**
+ * @return array{0: TranscriptDelivery, 1: array<string, string>}
+ */
+function granolaDelivery($test, array $attributes = []): array
+{
+    $test->connection->update(['source' => TranscriptSource::Granola]);
+
+    $delivery = TranscriptDelivery::factory()->create(array_merge([
+        'transcript_connection_id' => $test->connection->id,
+        'external_id' => 'not_AbCdEfGhIjKlMn',
+        'title' => null,
+    ], $attributes));
+
+    return [$delivery, ['event_type' => 'note.generated', 'note_id' => 'not_AbCdEfGhIjKlMn']];
+}
+
+it('imports a fetched granola note and records its title', function () {
+    Queue::fake();
+    Http::fake(['public-api.granola.ai/*' => Http::response([
+        'title' => 'Design review',
+        'created_at' => '2026-11-20T15:30:00Z',
+        'transcript' => [['speaker' => ['name' => 'Bob'], 'text' => 'Hello.']],
+    ])]);
+    [$delivery, $payload] = granolaDelivery($this);
+
+    app()->call([new IngestWebhookTranscript($delivery, $payload), 'handle']);
+
+    expect($delivery->fresh()->status)->toBe(TranscriptDeliveryStatus::Imported)
+        ->and($delivery->fresh()->title)->toBe('Design review');
+    Queue::assertPushed(ImportMeetingTranscript::class, fn (ImportMeetingTranscript $job) => $job->content === 'Bob: Hello.');
+});
+
+it('queues another attempt when a granola note is not ready', function () {
+    Queue::fake();
+    Http::fake(['public-api.granola.ai/*' => Http::response(['code' => 'NOTE_NOT_FOUND'], 404)]);
+    [$delivery, $payload] = granolaDelivery($this);
+
+    app()->call([new IngestWebhookTranscript($delivery, $payload), 'handle']);
+
+    expect($delivery->fresh()->status)->toBe(TranscriptDeliveryStatus::Received);
+    Queue::assertPushed(IngestWebhookTranscript::class, fn (IngestWebhookTranscript $job) => $job->attempt === 2
+        && $job->delay === IngestWebhookTranscript::RETRY_DELAYS[0]);
+});
+
+it('gives up on a granola note after the last attempt', function () {
+    Queue::fake();
+    Http::fake(['public-api.granola.ai/*' => Http::response(['code' => 'NOTE_NOT_FOUND'], 404)]);
+    [$delivery, $payload] = granolaDelivery($this);
+    $job = new IngestWebhookTranscript($delivery, $payload, count(IngestWebhookTranscript::RETRY_DELAYS) + 1);
+
+    expect(fn () => app()->call([$job, 'handle']))->toThrow(MeetingNotReadyException::class);
+
+    $job->failed(new MeetingNotReadyException('Not available.'));
+
+    expect($delivery->fresh()->status)->toBe(TranscriptDeliveryStatus::Failed)
+        ->and($delivery->fresh()->error)->toBe('Not available.');
+    Queue::assertNotPushed(IngestWebhookTranscript::class);
+});
+
+it('imports a resent meeting whose first delivery failed', function () {
+    Queue::fake();
+    [$delivery, $payload] = granolaDelivery($this, ['status' => TranscriptDeliveryStatus::Failed, 'error' => 'Not available.']);
+
+    postSignedFathomWebhook($this, $payload, source: 'granola')->assertAccepted();
+
+    expect($delivery->fresh()->status)->toBe(TranscriptDeliveryStatus::Received)
+        ->and($delivery->fresh()->error)->toBeNull();
+    Queue::assertPushed(IngestWebhookTranscript::class, 1);
+});
+
+it('does not import a resent meeting again once it was imported', function () {
+    Queue::fake();
+    [, $payload] = granolaDelivery($this, ['status' => TranscriptDeliveryStatus::Imported]);
+
+    postSignedFathomWebhook($this, $payload, source: 'granola')->assertOk()->assertJson(['status' => 'duplicate']);
+
+    Queue::assertNotPushed(IngestWebhookTranscript::class);
 });
