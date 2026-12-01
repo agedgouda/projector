@@ -38,7 +38,7 @@ class TranscriptWebhookController extends Controller
 
         $connection->forceFill(['last_received_at' => now()])->save();
 
-        $event = $adapter->parse($request);
+        $event = $adapter->parse($request, $connection);
 
         if ($event === null) {
             return response()->json(['status' => 'ignored']);

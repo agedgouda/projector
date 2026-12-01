@@ -107,7 +107,7 @@ it('accepts any matching v1 signature among several', function () {
 it('parses the recording id and prefers the calendar title', function () {
     [$request] = signedFathomRequest(fathomMeetingPayload());
 
-    $event = app(FathomAdapter::class)->parse($request);
+    $event = app(FathomAdapter::class)->parse($request, new TranscriptConnection);
 
     expect($event)->not->toBeNull()
         ->and($event->externalId)->toBe('123456')
@@ -117,13 +117,13 @@ it('parses the recording id and prefers the calendar title', function () {
 it('falls back to the recording title when there is no calendar title', function () {
     [$request] = signedFathomRequest(fathomMeetingPayload(['meeting_title' => null]));
 
-    expect(app(FathomAdapter::class)->parse($request)?->title)->toBe('Fallback title');
+    expect(app(FathomAdapter::class)->parse($request, new TranscriptConnection)?->title)->toBe('Fallback title');
 });
 
 it('ignores a payload with no recording id', function () {
     [$request] = signedFathomRequest(['title' => 'No id']);
 
-    expect(app(FathomAdapter::class)->parse($request))->toBeNull();
+    expect(app(FathomAdapter::class)->parse($request, new TranscriptConnection))->toBeNull();
 });
 
 it('resolves the transcript as speaker lines when transcripts are preferred', function () {

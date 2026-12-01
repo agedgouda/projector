@@ -3,7 +3,6 @@
 namespace App\Services\TranscriptWebhooks\Adapters;
 
 use App\Contracts\TranscriptWebhookAdapter;
-use App\Enums\MeetingContentKind;
 use App\Enums\TranscriptContentPreference;
 use App\Models\TranscriptConnection;
 use App\Services\TranscriptWebhooks\GranolaApiClient;
@@ -37,7 +36,7 @@ class GranolaAdapter implements TranscriptWebhookAdapter
         return $this->verifier->verify($request, $connection->signing_secret);
     }
 
-    public function parse(Request $request): ?WebhookEvent
+    public function parse(Request $request, TranscriptConnection $connection): ?WebhookEvent
     {
         /** @var array<string, mixed> $payload */
         $payload = $request->json()->all();
@@ -99,19 +98,13 @@ class GranolaAdapter implements TranscriptWebhookAdapter
             $note = $this->client->getNote($apiKey, $noteId, includeTranscript: false);
 
             if (($notes = $this->notesMarkdown($note)) !== null) {
-                return $this->meeting(MeetingContentKind::Notes, $note, $notes);
+                return $this->meeting($preference, $note, null, $notes);
             }
         }
 
         [$note, $turns] = $this->noteWithTranscript($apiKey, $noteId);
 
-        if (($transcript = $this->transcriptText($note, $turns)) !== null) {
-            return $this->meeting(MeetingContentKind::Transcript, $note, $transcript);
-        }
-
-        $notes = $this->notesMarkdown($note);
-
-        return $notes !== null ? $this->meeting(MeetingContentKind::Notes, $note, $notes) : null;
+        return $this->meeting($preference, $note, $this->transcriptText($note, $turns), $this->notesMarkdown($note));
     }
 
     /**
@@ -158,14 +151,15 @@ class GranolaAdapter implements TranscriptWebhookAdapter
     /**
      * @param  array<array-key, mixed>  $note
      */
-    private function meeting(MeetingContentKind $kind, array $note, string $content): IncomingMeeting
+    private function meeting(TranscriptContentPreference $preference, array $note, ?string $transcript, ?string $notes): ?IncomingMeeting
     {
         $event = is_array($note['calendar_event'] ?? null) ? $note['calendar_event'] : [];
 
-        return new IncomingMeeting(
-            $kind,
+        return IncomingMeeting::fromContent(
+            $preference,
             $this->text($note['title'] ?? null) ?? $this->text($event['event_title'] ?? null) ?? 'Granola meeting',
-            $content,
+            $transcript,
+            $notes,
             $this->text($event['scheduled_start_time'] ?? null) ?? $this->text($note['created_at'] ?? null),
         );
     }

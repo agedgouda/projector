@@ -13,11 +13,14 @@ enum TranscriptSource: string
 
     case Granola = 'granola';
 
+    case Fireflies = 'fireflies';
+
     public function label(): string
     {
         return match ($this) {
             self::Fathom => 'Fathom',
             self::Granola => 'Granola',
+            self::Fireflies => 'Fireflies',
         };
     }
 
@@ -29,6 +32,41 @@ enum TranscriptSource: string
         return match ($this) {
             self::Fathom => 'In Fathom, go to Settings → API Access and generate a key. Projector registers the webhook for you.',
             self::Granola => 'In Granola, go to Settings → Connectors → API keys and create a personal key with access to personal notes (Business or Enterprise plan). Projector registers the webhook for you.',
+            self::Fireflies => 'In Fireflies, go to Integrations → Fireflies API and copy your key. After you connect, Projector shows you what to paste into Fireflies.',
+        };
+    }
+
+    /**
+     * Whether Projector registers the webhook itself. When it can't, the user copies the ingest
+     * URL and signing secret into the vendor's dashboard (see setupSteps()).
+     */
+    public function registersWebhook(): bool
+    {
+        return $this !== self::Fireflies;
+    }
+
+    /**
+     * Where the user enters the webhook when Projector can't register it.
+     */
+    public function setupUrl(): ?string
+    {
+        return $this === self::Fireflies ? 'https://app.fireflies.ai/integrations/api/webhook' : null;
+    }
+
+    /**
+     * What to do there, given the URL and secret shown alongside.
+     *
+     * @return list<string>
+     */
+    public function setupSteps(): array
+    {
+        return match ($this) {
+            self::Fireflies => [
+                'Paste the webhook URL and signing secret below into Fireflies.',
+                'Under Event Subscriptions, select meeting.transcribed and meeting.summarized.',
+                'Save. Fireflies sends only the meetings you organize.',
+            ],
+            default => [],
         };
     }
 }

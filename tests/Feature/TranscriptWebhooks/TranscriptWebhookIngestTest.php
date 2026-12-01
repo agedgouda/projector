@@ -14,6 +14,7 @@ use App\Models\Project;
 use App\Models\TranscriptConnection;
 use App\Models\TranscriptDelivery;
 use App\Models\User;
+use App\Services\TranscriptWebhooks\Adapters\FirefliesAdapter;
 use App\Services\TranscriptWebhooks\MeetingNotReadyException;
 use App\Services\TranscriptWebhooks\StandardWebhooksVerifier;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -245,6 +246,39 @@ it('imports the vendor notes as a finished meeting notes document when notes are
     Queue::assertNotPushed(ProcessDocumentAI::class);
 });
 
+it('keeps the transcript with the vendor notes under it when both are wanted', function () {
+    Queue::fake();
+
+    $this->connection->update(['content_preference' => TranscriptContentPreference::Both]);
+
+    $delivery = runIngest($this->connection, ingestFathomPayload());
+
+    $transcript = Document::where('project_id', $this->project->id)->where('type', config('workflow.intake_key'))->sole();
+    $notes = Document::where('project_id', $this->project->id)->where('type', config('workflow.action_items_key'))->sole();
+
+    expect($transcript->content)->toBe("Alice: Welcome to the kickoff.\nBob: Glad to be here.")
+        ->and($transcript->processed_at)->not->toBeNull()
+        ->and($transcript->creator_id)->toBe($this->user->id)
+        ->and($notes->parent_id)->toBe($transcript->id)
+        ->and($notes->content)->toContain('<li>Agreed on scope</li>')
+        ->and($notes->processed_at)->not->toBeNull()
+        ->and($delivery->status)->toBe(TranscriptDeliveryStatus::Imported)
+        ->and($delivery->document_id)->toBe($notes->id);
+
+    Queue::assertNotPushed(ImportMeetingTranscript::class);
+    Queue::assertNotPushed(ProcessDocumentAI::class);
+});
+
+it('imports only the transcript, with AI notes, when both are wanted and there are no vendor notes', function () {
+    Queue::fake();
+
+    $this->connection->update(['content_preference' => TranscriptContentPreference::Both]);
+
+    runIngest($this->connection, ingestFathomPayload(['default_summary' => null]));
+
+    Queue::assertPushed(ImportMeetingTranscript::class);
+});
+
 it('falls back to the vendor notes when the transcript is missing', function () {
     Queue::fake();
 
@@ -359,3 +393,75 @@ it('does not import a resent meeting again once it was imported', function () {
 
     Queue::assertNotPushed(IngestWebhookTranscript::class);
 });
+
+// ── Fireflies: signature and resends ────────────────────────────────────────
+
+/**
+ * @param  array<string, mixed>  $payload
+ */
+function postSignedFirefliesWebhook($test, array $payload, ?string $secret = null): TestResponse
+{
+    $test->connection->update(['source' => TranscriptSource::Fireflies]);
+
+    $body = json_encode(array_merge(['event' => 'meeting.transcribed', 'timestamp' => 1791465988113, 'meeting_id' => '01M48P0J698KJ3J0P0Q3686J31'], $payload), JSON_THROW_ON_ERROR);
+
+    return $test->call(
+        'POST',
+        route('api.v1.ingest.transcripts', ['source' => 'fireflies', 'token' => $test->token]),
+        server: [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_ACCEPT' => 'application/json',
+            'HTTP_X_HUB_SIGNATURE' => FirefliesAdapter::sign($secret ?? $test->secret, $body),
+        ],
+        content: $body,
+    );
+}
+
+it('accepts a signed fireflies delivery and queues the import', function () {
+    Queue::fake();
+
+    postSignedFirefliesWebhook($this, [])->assertAccepted();
+
+    expect(TranscriptDelivery::sole()->external_id)->toBe('01M48P0J698KJ3J0P0Q3686J31');
+    Queue::assertPushed(IngestWebhookTranscript::class);
+});
+
+it('rejects a fireflies delivery signed with another secret', function () {
+    Queue::fake();
+
+    postSignedFirefliesWebhook($this, [], Str::random(32))->assertUnauthorized();
+
+    Queue::assertNothingPushed();
+});
+
+it('ignores a fireflies bot joining a meeting', function () {
+    Queue::fake();
+
+    postSignedFirefliesWebhook($this, ['event' => 'meeting.bot_joined'])->assertOk()->assertJson(['status' => 'ignored']);
+
+    expect(TranscriptDelivery::count())->toBe(0);
+    Queue::assertNothingPushed();
+});
+
+it('imports a fireflies meeting once across its events and reprocessed resends', function () {
+    Queue::fake();
+
+    postSignedFirefliesWebhook($this, [])->assertAccepted();
+    TranscriptDelivery::sole()->update(['status' => TranscriptDeliveryStatus::Imported]);
+
+    postSignedFirefliesWebhook($this, ['event' => 'meeting.summarized'])->assertOk()->assertJson(['status' => 'duplicate']);
+    postSignedFirefliesWebhook($this, ['reprocessed_at' => 1791465987256])->assertOk()->assertJson(['status' => 'duplicate']);
+
+    expect(TranscriptDelivery::count())->toBe(1);
+    Queue::assertPushed(IngestWebhookTranscript::class, 1);
+});
+
+it('waits for the fireflies summary when notes are wanted', function (TranscriptContentPreference $preference) {
+    Queue::fake();
+    $this->connection->update(['content_preference' => $preference]);
+
+    postSignedFirefliesWebhook($this, [])->assertOk()->assertJson(['status' => 'ignored']);
+    postSignedFirefliesWebhook($this, ['event' => 'meeting.summarized'])->assertAccepted();
+
+    Queue::assertPushed(IngestWebhookTranscript::class, 1);
+})->with([TranscriptContentPreference::Notes, TranscriptContentPreference::Both]);

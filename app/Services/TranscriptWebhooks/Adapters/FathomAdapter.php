@@ -3,7 +3,6 @@
 namespace App\Services\TranscriptWebhooks\Adapters;
 
 use App\Contracts\TranscriptWebhookAdapter;
-use App\Enums\MeetingContentKind;
 use App\Enums\TranscriptContentPreference;
 use App\Models\TranscriptConnection;
 use App\Services\TranscriptWebhooks\FathomApiClient;
@@ -31,7 +30,7 @@ class FathomAdapter implements TranscriptWebhookAdapter
         return $this->verifier->verify($request, $connection->signing_secret);
     }
 
-    public function parse(Request $request): ?WebhookEvent
+    public function parse(Request $request, TranscriptConnection $connection): ?WebhookEvent
     {
         /** @var array<string, mixed> $payload */
         $payload = $request->json()->all();
@@ -47,24 +46,13 @@ class FathomAdapter implements TranscriptWebhookAdapter
 
     public function resolve(TranscriptConnection $connection, WebhookEvent $event, TranscriptContentPreference $preference): ?IncomingMeeting
     {
-        $transcript = $this->transcriptText($event->payload);
-        $notes = $this->notesMarkdown($event->payload);
-        $title = $event->title ?? 'Fathom meeting';
-        $startedAt = $this->startedAt($event->payload);
-
-        $useNotes = $preference === TranscriptContentPreference::Notes
-            ? $notes !== null
-            : $transcript === null && $notes !== null;
-
-        if ($useNotes) {
-            return new IncomingMeeting(MeetingContentKind::Notes, $title, $notes, $startedAt);
-        }
-
-        if ($transcript !== null) {
-            return new IncomingMeeting(MeetingContentKind::Transcript, $title, $transcript, $startedAt);
-        }
-
-        return null;
+        return IncomingMeeting::fromContent(
+            $preference,
+            $event->title ?? 'Fathom meeting',
+            $this->transcriptText($event->payload),
+            $this->notesMarkdown($event->payload),
+            $this->startedAt($event->payload),
+        );
     }
 
     public function register(string $apiKey, string $destinationUrl): array

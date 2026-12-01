@@ -112,6 +112,7 @@ const props = defineProps<{
     transcriptConnections: TranscriptConnectionSummary[];
     transcriptSources: TranscriptSourceOption[];
     transcriptProjects: { id: string; name: string }[];
+    transcriptSetup: TranscriptSetup | null;
     status?: string;
 }>();
 
@@ -631,6 +632,7 @@ const submitInvite = (orgId: string) => {
                         :transcript-connections="transcriptConnections"
                         :transcript-sources="transcriptSources"
                         :transcript-projects="transcriptProjects"
+                        :transcript-setup="transcriptSetup"
                         :status="status"
                     />
                 </div>

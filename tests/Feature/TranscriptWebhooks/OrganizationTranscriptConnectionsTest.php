@@ -137,6 +137,59 @@ it('registers a granola webhook and stores the connection', function () {
         ->and($connection->vendor_webhook_id)->toBe('whe_AbCdEfGhIjKlMn');
 });
 
+it('connects fireflies by showing the url and secret once', function () {
+    Http::fake(['api.fireflies.ai/graphql' => Http::response(['data' => ['user' => ['user_id' => 'u1']]])]);
+
+    connectFathom($this, ['source' => 'fireflies', 'content_preference' => 'both'])->assertSessionHasNoErrors();
+
+    $connection = TranscriptConnection::sole();
+
+    expect($connection->source)->toBe(TranscriptSource::Fireflies)
+        ->and($connection->content_preference)->toBe(TranscriptContentPreference::Both)
+        ->and($connection->vendor_webhook_id)->toBeNull();
+
+    expect(session('transcriptSetup'))->toBeString()->not->toContain($connection->signing_secret);
+
+    $setup = null;
+
+    $this->get(route('organizations.index', ['org' => $this->org->id]))
+        ->assertInertia(function ($page) use (&$setup) {
+            $setup = $page->toArray()['props']['transcriptSetup'];
+        });
+
+    expect($setup['source_label'])->toBe('Fireflies')
+        ->and($setup['secret'])->toBe($connection->signing_secret);
+
+    $url = $setup['url'];
+    $token = Str::afterLast($url, '/');
+
+    expect($url)->toBe(route('api.v1.ingest.transcripts', ['source' => 'fireflies', 'token' => $token]))
+        ->and(TranscriptConnection::hashToken($token))->toBe($connection->token_hash);
+
+    $this->get(route('organizations.index', ['org' => $this->org->id]))
+        ->assertInertia(fn ($page) => $page->where('transcriptSetup', null));
+});
+
+it('does not show the setup on another organization', function () {
+    Http::fake(['api.fireflies.ai/graphql' => Http::response(['data' => ['user' => ['user_id' => 'u1']]])]);
+
+    $otherOrg = Organization::create(['name' => 'Other Org']);
+    $otherOrg->users()->attach($this->user->id, ['role' => 'org-admin']);
+
+    connectFathom($this, ['source' => 'fireflies'])->assertSessionHasNoErrors();
+
+    $this->get(route('organizations.index', ['org' => $otherOrg->id]))
+        ->assertInertia(fn ($page) => $page->where('transcriptSetup', null));
+});
+
+it('saves nothing when fireflies rejects the api key', function () {
+    Http::fake(['api.fireflies.ai/graphql' => Http::response(['errors' => [['code' => 'auth_failed', 'message' => 'Invalid API key']]])]);
+
+    connectFathom($this, ['source' => 'fireflies'])->assertSessionHasErrors(['api_key' => "Fireflies didn't accept that API key."]);
+
+    expect(TranscriptConnection::count())->toBe(0);
+});
+
 it('requires a source, project, api key and content preference', function () {
     Http::fake();
 

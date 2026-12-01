@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Enums\MeetingContentKind;
 use App\Enums\TranscriptDeliveryStatus;
+use App\Models\Document;
 use App\Models\TranscriptDelivery;
 use App\Services\IntakeImportService;
 use App\Services\TranscriptWebhooks\IncomingMeeting;
@@ -24,7 +25,8 @@ use Throwable;
  * goes through IntakeImportService::createIntake() — the exact pipeline the Transcripts tab
  * uses, so ImportMeetingTranscript, ProcessDocumentAI and DocumentImportFinalizer all run
  * unchanged. The vendor's own notes are already finished content, so they're saved straight
- * as a Meeting Notes document with no AI step, the same as importing a file "as" that type.
+ * as a Meeting Notes document with no AI step, the same as importing a file "as" that type. When
+ * both are wanted, the transcript is kept as an intake with those notes as its Meeting Notes.
  */
 class IngestWebhookTranscript implements ShouldQueue
 {
@@ -92,9 +94,11 @@ class IngestWebhookTranscript implements ShouldQueue
             'meeting_started_at' => $meeting->startedAt,
         ]);
 
-        $documentId = $meeting->kind === MeetingContentKind::Transcript
-            ? $intake->createIntake($project, $meeting->title, null, $meeting->content, null, null, $metadata, $connection->created_by_user_id)->target->id
-            : $this->createNotesDocument($meeting, $metadata, $connection->created_by_user_id);
+        $documentId = match (true) {
+            $meeting->kind === MeetingContentKind::Notes => $this->createNotesDocument($meeting->title, $meeting->content, $metadata),
+            $meeting->notes !== null => $this->createTranscriptWithNotes($meeting, $meeting->notes, $metadata),
+            default => $intake->createIntake($project, $meeting->title, null, $meeting->content, null, null, $metadata, $connection->created_by_user_id)->target->id,
+        };
 
         $this->delivery->update([
             'title' => $this->delivery->title ?? mb_substr($meeting->title, 0, 255),
@@ -108,25 +112,55 @@ class IngestWebhookTranscript implements ShouldQueue
     /**
      * @param  array<string, mixed>  $metadata
      */
-    private function createNotesDocument(IncomingMeeting $meeting, array $metadata, ?int $creatorId): string
+    private function createTranscriptWithNotes(IncomingMeeting $meeting, string $notes, array $metadata): string
     {
-        $attributes = [
-            'type' => config('workflow.action_items_key'),
+        // processed_at is set so the observer doesn't generate notes of its own for this intake.
+        $transcript = $this->createDocument([
+            'type' => config('workflow.intake_key'),
             'name' => $meeting->title,
+            'content' => $meeting->content,
+            'processed_at' => now(),
+            'metadata' => $metadata,
+        ]);
+
+        // Recorded before the notes exist, so a failure there can't reopen this delivery and
+        // import the transcript twice.
+        $this->delivery->update(['document_id' => $transcript->id]);
+
+        return $this->createNotesDocument($meeting->title, $notes, $metadata, $transcript->id);
+    }
+
+    /**
+     * @param  array<string, mixed>  $metadata
+     */
+    private function createNotesDocument(string $title, string $markdown, array $metadata, ?string $parentId = null): string
+    {
+        return $this->createDocument([
+            'parent_id' => $parentId,
+            'type' => config('workflow.action_items_key'),
+            'name' => $title,
             // Escaped, unlike ProcessDocumentAI's own conversion: this Markdown comes from an
             // outside vendor, so any raw HTML or javascript: links in it must not render.
             'content' => (new GithubFlavoredMarkdownConverter(['html_input' => 'escape', 'allow_unsafe_links' => false]))
-                ->convert($meeting->content)
+                ->convert($markdown)
                 ->getContent(),
             'processed_at' => now(),
             'metadata' => $metadata,
-        ];
+        ])->id;
+    }
 
-        if ($creatorId !== null) {
-            $attributes['creator_id'] = $creatorId;
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    private function createDocument(array $attributes): Document
+    {
+        $connection = $this->delivery->connection;
+
+        if ($connection->created_by_user_id !== null) {
+            $attributes['creator_id'] = $connection->created_by_user_id;
         }
 
-        return $this->delivery->connection->project->documents()->create($attributes)->id;
+        return $connection->project->documents()->create($attributes);
     }
 
     public function failed(Throwable $exception): void

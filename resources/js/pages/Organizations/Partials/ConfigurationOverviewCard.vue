@@ -45,7 +45,7 @@ import { show as showProjectDocument } from '@/routes/projects/documents';
 import organizationPdfBrandingRoutes from '@/routes/organizations/pdf-branding/index';
 import { Form, Link, router, useForm } from '@inertiajs/vue3';
 import { ChevronDown, HelpCircle } from '@lucide/vue';
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { toast } from 'vue-sonner';
 
 interface AiConfigForm {
@@ -120,6 +120,7 @@ interface Props {
     transcriptConnections: TranscriptConnectionSummary[];
     transcriptSources: TranscriptSourceOption[];
     transcriptProjects: Project[];
+    transcriptSetup: TranscriptSetup | null;
     status?: string;
 }
 
@@ -505,6 +506,30 @@ const transcriptApiKeyHelp = computed(
 const transcriptPreferenceLabels: Record<string, string> = {
     transcript: 'Transcript (AI writes the notes)',
     notes: "The notetaker's own notes",
+    both: "Transcript and the notetaker's own notes",
+};
+
+// The server sends this only on the load right after connecting, so it's kept here until the
+// user is done copying from it.
+const visibleTranscriptSetup = ref<TranscriptSetup | null>(null);
+watch(
+    () => props.transcriptSetup,
+    (setup) => {
+        if (setup) {
+            visibleTranscriptSetup.value = setup;
+            openSection.value = 'notetakers';
+        }
+    },
+    { immediate: true },
+);
+
+const copyTranscriptSetupValue = async (value: string) => {
+    try {
+        await navigator.clipboard.writeText(value);
+        toast.success('Copied to clipboard');
+    } catch {
+        toast.error("Couldn't copy. Select the text and copy it instead.");
+    }
 };
 
 const addTranscriptConnection = () => {
@@ -1359,6 +1384,91 @@ const meetingNeedsSetup = computed(() => {
                     into the chosen project automatically.
                 </p>
 
+                <div
+                    v-if="visibleTranscriptSetup"
+                    class="space-y-3 rounded-lg border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-gray-950"
+                >
+                    <p
+                        class="text-sm font-medium text-slate-900 dark:text-slate-100"
+                    >
+                        Finish Setting Up
+                        {{ visibleTranscriptSetup.source_label }}
+                    </p>
+                    <ol
+                        class="list-decimal space-y-1 pl-5 text-sm text-muted-foreground"
+                    >
+                        <li v-if="visibleTranscriptSetup.setup_url">
+                            Open
+                            <a
+                                :href="visibleTranscriptSetup.setup_url"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                class="text-slate-900 underline dark:text-slate-100"
+                                >{{ visibleTranscriptSetup.source_label }}'s
+                                webhook settings</a
+                            >.
+                        </li>
+                        <li
+                            v-for="step in visibleTranscriptSetup.steps"
+                            :key="step"
+                        >
+                            {{ step }}
+                        </li>
+                    </ol>
+                    <div class="space-y-1.5">
+                        <Label for="transcript-setup-url">Webhook URL</Label>
+                        <div class="flex gap-2">
+                            <Input
+                                id="transcript-setup-url"
+                                :model-value="visibleTranscriptSetup.url"
+                                readonly
+                                class="h-9 text-[13px]"
+                            />
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                @click="
+                                    copyTranscriptSetupValue(
+                                        visibleTranscriptSetup.url,
+                                    )
+                                "
+                                >Copy</Button
+                            >
+                        </div>
+                    </div>
+                    <div class="space-y-1.5">
+                        <Label for="transcript-setup-secret"
+                            >Signing secret</Label
+                        >
+                        <div class="flex gap-2">
+                            <Input
+                                id="transcript-setup-secret"
+                                :model-value="visibleTranscriptSetup.secret"
+                                readonly
+                                autocomplete="off"
+                                class="h-9 text-[13px]"
+                            />
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                @click="
+                                    copyTranscriptSetupValue(
+                                        visibleTranscriptSetup.secret,
+                                    )
+                                "
+                                >Copy</Button
+                            >
+                        </div>
+                    </div>
+                    <p class="text-xs text-muted-foreground">
+                        These are shown only once. If you lose them, disconnect
+                        and connect again.
+                    </p>
+                    <Button type="button" @click="visibleTranscriptSetup = null"
+                        >Done</Button
+                    >
+                </div>
+
                 <div class="space-y-3">
                     <p
                         v-if="transcriptConnections.length === 0"
@@ -1549,7 +1659,7 @@ const meetingNeedsSetup = computed(() => {
                                 "
                             >
                                 <SelectTrigger
-                                    class="h-9 w-[260px] text-[13px]"
+                                    class="h-9 w-[320px] text-[13px]"
                                 >
                                     <SelectValue />
                                 </SelectTrigger>

@@ -24,6 +24,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Inertia\Inertia;
@@ -200,6 +201,7 @@ class OrganizationController extends Controller
             'dropboxProjects' => $dropboxWorkspace ? Project::visibleTo($user, $currentOrg->id)->where('inactive', false)->orderBy('name')->get(['id', 'name']) : [],
             'transcriptConnections' => $canConfigure ? $this->transcriptConnectionData($currentOrg) : [],
             'transcriptSources' => collect(TranscriptSource::cases())->map(fn (TranscriptSource $source) => ['value' => $source->value, 'label' => $source->label(), 'api_key_help' => $source->apiKeyHelp()])->values(),
+            'transcriptSetup' => $canConfigure ? $this->transcriptSetupData($currentOrg) : null,
             'transcriptProjects' => $canConfigure ? Project::visibleTo($user, $currentOrg->id)->where('inactive', false)->orderBy('name')->get(['id', 'name']) : [],
             'status' => session('status'),
         ]);
@@ -279,6 +281,38 @@ class OrganizationController extends Controller
         }
 
         return [$bindingData, $availableFolders];
+    }
+
+    /**
+     * What to paste into a notetaker Projector can't register itself with, available only on the
+     * page load right after connecting (see OrganizationTranscriptConnectionsController::store()).
+     *
+     * @return array{source_label: string, setup_url: string|null, steps: list<string>, url: string, secret: string}|null
+     */
+    private function transcriptSetupData(Organization $organization): ?array
+    {
+        $encrypted = session('transcriptSetup');
+
+        if (! is_string($encrypted)) {
+            return null;
+        }
+
+        /** @var array{organization_id: string, source: string, url: string, secret: string} $setup */
+        $setup = Crypt::decrypt($encrypted);
+
+        if ($setup['organization_id'] !== $organization->id) {
+            return null;
+        }
+
+        $source = TranscriptSource::from($setup['source']);
+
+        return [
+            'source_label' => $source->label(),
+            'setup_url' => $source->setupUrl(),
+            'steps' => $source->setupSteps(),
+            'url' => $setup['url'],
+            'secret' => $setup['secret'],
+        ];
     }
 
     /**

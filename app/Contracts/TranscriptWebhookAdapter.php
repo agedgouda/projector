@@ -24,9 +24,9 @@ interface TranscriptWebhookAdapter
     public function verify(Request $request, TranscriptConnection $connection): bool;
 
     /**
-     * The meeting this delivery is about, or null for an event Projector doesn't act on.
+     * The meeting this delivery is about, or null for an event this connection doesn't act on.
      */
-    public function parse(Request $request): ?WebhookEvent;
+    public function parse(Request $request, TranscriptConnection $connection): ?WebhookEvent;
 
     /**
      * Turn a parsed event into the content to import, honoring the connection's preference when
@@ -37,9 +37,11 @@ interface TranscriptWebhookAdapter
     public function resolve(TranscriptConnection $connection, WebhookEvent $event, TranscriptContentPreference $preference): ?IncomingMeeting;
 
     /**
-     * Register Projector's ingest URL with the vendor using the user's API key.
+     * Register Projector's ingest URL with the vendor using the user's API key. A vendor with no
+     * API for that (see TranscriptSource::registersWebhook()) gets its key checked and a secret
+     * generated instead, with no id.
      *
-     * @return array{id: string, secret: string}
+     * @return array{id: string|null, secret: string}
      */
     public function register(string $apiKey, string $destinationUrl): array;
 

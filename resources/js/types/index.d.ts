@@ -350,11 +350,19 @@ declare global {
         label: string;
         api_key_help: string;
     }
+    // Shown once, right after connecting a notetaker Projector can't register itself with.
+    export interface TranscriptSetup {
+        source_label: string;
+        setup_url: string | null;
+        steps: string[];
+        url: string;
+        secret: string;
+    }
     export interface TranscriptConnectionSummary {
         id: string;
         source: string;
         source_label: string;
-        content_preference: 'transcript' | 'notes';
+        content_preference: 'transcript' | 'notes' | 'both';
         last_received_at: string | null;
         project: { id: string; name: string };
         deliveries: TranscriptDeliverySummary[];

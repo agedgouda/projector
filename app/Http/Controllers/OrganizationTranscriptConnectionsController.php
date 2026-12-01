@@ -12,15 +12,16 @@ use App\Models\User;
 use App\Services\TranscriptWebhooks\TranscriptWebhookAdapterResolver;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Throwable;
 
 /**
- * Connects a meeting notetaker to one project. The user only pastes their own API key: this
- * registers Projector's ingest URL with the vendor and stores the signing secret it returns,
- * so the random token in that URL is never shown to anyone. Lives on the Configuration tab
+ * Connects a meeting notetaker to one project. The user pastes their own API key and this
+ * registers Projector's ingest URL with the vendor and stores the signing secret it returns. Only
+ * for a vendor with no API to register with are the URL and secret shown, once. Lives on the Configuration tab
  * beside the Dropbox folder bindings, which bind an outside source to a project the same way.
  */
 class OrganizationTranscriptConnectionsController extends Controller
@@ -37,12 +38,10 @@ class OrganizationTranscriptConnectionsController extends Controller
         $source = TranscriptSource::from($request->string('source')->toString());
         $apiKey = $request->string('api_key')->trim()->toString();
         $token = Str::random(48);
+        $destinationUrl = route('api.v1.ingest.transcripts', ['source' => $source->value, 'token' => $token]);
 
         try {
-            $webhook = $adapters->for($source)->register(
-                $apiKey,
-                route('api.v1.ingest.transcripts', ['source' => $source->value, 'token' => $token]),
-            );
+            $webhook = $adapters->for($source)->register($apiKey, $destinationUrl);
         } catch (RequestException $e) {
             Log::warning('Failed to register meeting notetaker webhook', [
                 'organization_id' => $organization->id,
@@ -80,7 +79,21 @@ class OrganizationTranscriptConnectionsController extends Controller
             'created_by_user_id' => $user->id,
         ]);
 
-        return to_route('organizations.index', ['org' => $organization->id, 'tab' => 'configuration'])->with('status', 'transcript-connection-added');
+        $redirect = to_route('organizations.index', ['org' => $organization->id, 'tab' => 'configuration']);
+
+        if ($source->registersWebhook()) {
+            return $redirect->with('status', 'transcript-connection-added');
+        }
+
+        // Encrypted because sessions are stored unencrypted, and the URL's token is never stored.
+        return $redirect
+            ->with('status', 'transcript-connection-setup')
+            ->with('transcriptSetup', Crypt::encrypt([
+                'organization_id' => $organization->id,
+                'source' => $source->value,
+                'url' => $destinationUrl,
+                'secret' => $webhook['secret'],
+            ]));
     }
 
     public function destroy(Organization $organization, TranscriptConnection $connection, TranscriptWebhookAdapterResolver $adapters): RedirectResponse

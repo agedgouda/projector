@@ -86,13 +86,13 @@ it('verifies the standard webhooks signature', function () {
 });
 
 it('uses the note id for events that announce a note', function (string $type) {
-    $event = app(GranolaAdapter::class)->parse(granolaRequest(['event_id' => 'evt_1', 'event_type' => $type, 'note_id' => GRANOLA_NOTE_ID]));
+    $event = app(GranolaAdapter::class)->parse(granolaRequest(['event_id' => 'evt_1', 'event_type' => $type, 'note_id' => GRANOLA_NOTE_ID]), granolaConnection());
 
     expect($event?->externalId)->toBe(GRANOLA_NOTE_ID);
 })->with(['note.generated', 'note.access_granted']);
 
 it('ignores other events and malformed note ids', function (array $payload) {
-    expect(app(GranolaAdapter::class)->parse(granolaRequest($payload)))->toBeNull();
+    expect(app(GranolaAdapter::class)->parse(granolaRequest($payload), granolaConnection()))->toBeNull();
 })->with([
     'edited note' => [['event_type' => 'note.edited', 'note_id' => GRANOLA_NOTE_ID]],
     'no event type' => [['note_id' => GRANOLA_NOTE_ID]],
