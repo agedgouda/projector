@@ -39,7 +39,7 @@
         "@capacitor/ios": "^8.6.3",
         "@inertiajs/vue3": "^3.11.0",
         "@internationalized/date": "^3.12.4",
-        "@lucide/vue": "^1.83.0",
+        "@lucide/vue": "^1.84.0",
         "@radix-ui/react-progress": "^1.2.1",
         "@tanstack/vue-table": "^9.3.1",
         "@tiptap/extension-image": "^3.35.1",
@@ -67,8 +67,8 @@
         "ziggy-js": "^2.7.0"
     },
     "optionalDependencies": {
-        "@rollup/rollup-linux-x64-gnu": "4.68.9",
-        "@rollup/rollup-win32-x64-msvc": "4.68.9",
+        "@rollup/rollup-linux-x64-gnu": "4.69.0",
+        "@rollup/rollup-win32-x64-msvc": "4.69.0",
         "@tailwindcss/oxide-linux-x64-gnu": "^4.0.1",
         "@tailwindcss/oxide-win32-x64-msvc": "^4.0.1",
         "lightningcss-linux-x64-gnu": "^1.29.1",
