@@ -149,7 +149,7 @@ const titles: Record<string, string> = {
                             <div
                                 class="grid grid-cols-2 bg-gray-50 px-4 py-2 text-[9px] font-black tracking-widest text-gray-400 uppercase dark:bg-gray-900"
                             >
-                                <span>Projector Field</span>
+                                <span>Project Console Field</span>
                                 <span>Where to Find It</span>
                             </div>
                             <div
@@ -330,7 +330,7 @@ const titles: Record<string, string> = {
                             <div
                                 class="grid grid-cols-2 bg-gray-50 px-4 py-2 text-[9px] font-black tracking-widest text-gray-400 uppercase dark:bg-gray-900"
                             >
-                                <span>Projector Field</span>
+                                <span>Project Console Field</span>
                                 <span>Where to Find It</span>
                             </div>
                             <div
@@ -451,8 +451,8 @@ const titles: Record<string, string> = {
                                     created after you turn it on, and hosts can
                                     still switch it off). Meetings that were
                                     only recorded can still be imported, but
-                                    they're transcribed by Projector from the
-                                    recording, which takes longer.
+                                    they're transcribed by Project Console from
+                                    the recording, which takes longer.
                                 </p>
                             </div>
                         </div>
@@ -519,7 +519,7 @@ const titles: Record<string, string> = {
                                     </li>
                                 </ul>
                                 <p class="mt-1 text-xs text-gray-500">
-                                    The last scope lets Projector download
+                                    The last scope lets Project Console download
                                     meeting recordings that have no transcript,
                                     so it can transcribe them. It only covers
                                     files Google Meet created, not the rest of
@@ -544,7 +544,7 @@ const titles: Record<string, string> = {
                             <div
                                 class="grid grid-cols-2 bg-gray-50 px-4 py-2 text-[9px] font-black tracking-widest text-gray-400 uppercase dark:bg-gray-900"
                             >
-                                <span>Projector Field</span>
+                                <span>Project Console Field</span>
                                 <span>Where to Find It</span>
                             </div>
                             <div
@@ -737,7 +737,7 @@ const titles: Record<string, string> = {
                             <div
                                 class="grid grid-cols-2 bg-gray-50 px-4 py-2 text-[9px] font-black tracking-widest text-gray-400 uppercase dark:bg-gray-900"
                             >
-                                <span>Projector Field</span>
+                                <span>Project Console Field</span>
                                 <span>Where to Find It</span>
                             </div>
                             <div

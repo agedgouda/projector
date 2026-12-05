@@ -39,7 +39,7 @@ it('makes users responsible for recording consent and reviewing ai output', func
     $this->get(route('terms'))
         ->assertOk()
         ->assertSee('obtaining any consent that the law requires from every meeting')
-        ->assertSee('Recordings that are not approved in Projector are deleted after 10 days.')
+        ->assertSee('Recordings that are not approved in Project Console are deleted after 10 days.')
         ->assertSee('You are responsible for reviewing')
         ->assertSee('generated content before relying on it');
 });

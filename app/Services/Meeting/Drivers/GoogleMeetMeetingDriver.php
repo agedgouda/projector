@@ -36,7 +36,7 @@ class GoogleMeetMeetingDriver implements MeetingDriver, ProvidesRecordingAudio
     // since asking for an undelegated scope fails the whole token request.
     private const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.meet.readonly';
 
-    public const MISSING_DRIVE_SCOPE_MESSAGE = 'Projector can\'t download this recording from Google Drive yet. A Google Workspace admin needs to add the https://www.googleapis.com/auth/drive.meet.readonly scope to Projector\'s service account under Security > API controls > Domain-wide delegation (see the Google Meet Setup Guide), then click Try Again.';
+    public const MISSING_DRIVE_SCOPE_MESSAGE = 'Project Console can\'t download this recording from Google Drive yet. A Google Workspace admin needs to add the https://www.googleapis.com/auth/drive.meet.readonly scope to Project Console\'s service account under Security > API controls > Domain-wide delegation (see the Google Meet Setup Guide), then click Try Again.';
 
     private function getAccessToken(array $config, string $scope = self::SCOPE): string
     {

@@ -29,7 +29,7 @@ class ImportResultMail extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'Projector import update',
+            subject: 'Project Console import update',
         );
     }
 

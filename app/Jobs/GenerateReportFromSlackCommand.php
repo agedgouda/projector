@@ -218,11 +218,11 @@ class GenerateReportFromSlackCommand implements ShouldQueue
         $message = $exception->getMessage();
 
         if (str_contains($message, 'missing_scope')) {
-            return "Sorry, Projector can't upload files to Slack yet. An org-admin needs to reconnect Slack from the organization's Configuration tab to grant the file-upload permission.";
+            return "Sorry, Project Console can't upload files to Slack yet. An org-admin needs to reconnect Slack from the organization's Configuration tab to grant the file-upload permission.";
         }
 
         if (str_contains($message, 'not_in_channel') || str_contains($message, 'channel_not_found')) {
-            return 'Sorry, the Projector bot has to be in this channel to post a report — invite it with `/invite @Projector`, then try again.';
+            return 'Sorry, the Project Console bot has to be in this channel to post a report — invite it with `/invite @Projector`, then try again.';
         }
 
         return "Sorry, something went wrong generating that report: {$message}";

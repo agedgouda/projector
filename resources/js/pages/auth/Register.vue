@@ -89,7 +89,7 @@ const resetTurnstile = (): void => {
             <p class="text-sm leading-relaxed text-muted-foreground">
                 Set Up Your
                 <strong class="font-bold text-projector-primary-500"
-                    >Projector</strong
+                    >Project Console</strong
                 >
             </p>
 
@@ -128,7 +128,7 @@ const resetTurnstile = (): void => {
                 class="mt-2 flex flex-col gap-3 rounded-lg border border-l-4 border-border border-l-primary bg-white/60 p-5 dark:bg-zinc-800/60"
             >
                 <blockquote class="text-sm leading-relaxed text-foreground">
-                    Projector has saved our team 5+ hours a week on client
+                    Project Console has saved our team 5+ hours a week on client
                     updates.
                 </blockquote>
                 <figcaption

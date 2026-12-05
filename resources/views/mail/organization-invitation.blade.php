@@ -5,7 +5,7 @@
 </head>
 <body style="font-family: sans-serif; color: #374151; padding: 32px; max-width: 600px; margin: 0 auto;">
     <p style="font-size: 16px; line-height: 1.6;">
-        {{ $inviter->name }} of {{ $organization->name }} has invited you to join their team on Projector.
+        {{ $inviter->name }} of {{ $organization->name }} has invited you to join their team on Project Console.
     </p>
     <p style="margin-top: 24px;">
         <a href="{{ $link }}"

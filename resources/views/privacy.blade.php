@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Privacy Policy - Projector</title>
+    <title>Privacy Policy - Project Console</title>
     <link rel="icon" href="/icon.svg" type="image/svg+xml">
     <style>
         body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 640px; margin: 0 auto; padding: 3rem 1.5rem; color: #1e293b; line-height: 1.6; }
@@ -32,7 +32,7 @@
 
     <h2>1. Introduction</h2>
     <p>
-        This Privacy Policy explains how KI Inc processes personal information in connection with Projector.
+        This Privacy Policy explains how KI Inc processes personal information in connection with Project Console.
         It takes effect on October 16, 2026. It is based on the service practices described by its operator and
         should be read together with notices shown when information is collected.
     </p>
@@ -45,12 +45,12 @@
 
     <h2>3. Scope</h2>
     <p>
-        This policy applies to the application and software-as-a-service platform offered under the Projector
+        This policy applies to the application and software-as-a-service platform offered under the Project Console
         name. It does not govern independent third-party services that publish their own privacy terms.
     </p>
 
     <h2>4. Information we collect</h2>
-    <p>Projector collects the following information to provide the service:</p>
+    <p>Project Console collects the following information to provide the service:</p>
     <ul>
         <li><strong>Account information:</strong> name, email address, password (stored only as a one-way hash), time zone, two-factor authentication settings, and when the user accepted this policy.</li>
         <li><strong>Information about other people that users add:</strong> names and email addresses of people invited to an organization, and client contact names, email addresses, and phone numbers.</li>
@@ -91,7 +91,7 @@
 
     <h2>7. Artificial intelligence processing</h2>
     <p>
-        Projector uses artificial intelligence as part of its core features, including:
+        Project Console uses artificial intelligence as part of its core features, including:
     </p>
     <ul>
         <li>Turning meeting notes, transcripts, and uploaded documents into summaries, action items, tasks, and other project documents</li>
@@ -110,10 +110,10 @@
     <p>
         Some processing runs automatically, such as generating action items when meeting notes are added and
         creating embeddings when a document is saved. Other processing runs when a user asks for it. The
-        documents the AI produces are shown to users in Projector, and users can review and edit them.
+        documents the AI produces are shown to users in Project Console, and users can review and edit them.
     </p>
     <p>
-        AI-generated documents and embeddings are stored in Projector as part of the project they belong to
+        AI-generated documents and embeddings are stored in Project Console as part of the project they belong to
         until they or the project are deleted. Custom prompts that users save for reuse are stored until they
         are deleted. One-time instructions typed for a single AI run are not saved. The service logs the amount
         of AI usage for billing, but not the content sent or returned. Meeting recordings that have not been
@@ -146,27 +146,27 @@
 
     <h2>8. Google account connection</h2>
     <p>
-        Projector optionally lets you connect your own Google account to export task reports
+        Project Console optionally lets you connect your own Google account to export task reports
         directly to Google Sheets and Google Docs in your own Google Drive.
     </p>
     <p>This feature requests exactly one Google OAuth scope:</p>
     <p class="scope">https://www.googleapis.com/auth/drive.file</p>
-    <p>This scope only grants Projector access to files that Projector itself creates. It does not grant:</p>
+    <p>This scope only grants Project Console access to files that Project Console itself creates. It does not grant:</p>
     <ul>
         <li>Access to any existing files already in your Google Drive</li>
         <li>Access to files created by any other application</li>
         <li>Any access to Gmail, Calendar, Contacts, or any other Google service</li>
     </ul>
     <p>
-        When you click an export button, Projector uses this connection to create a new Google
+        When you click an export button, Project Console uses this connection to create a new Google
         Sheet or Google Doc containing the task report you requested, and writes that report's
-        data into it. That file is created directly in your own Google Drive &mdash; Projector does
+        data into it. That file is created directly in your own Google Drive &mdash; Project Console does
         not retain a copy of the exported file's contents after creating it.
     </p>
     <p>
-        Projector stores your Google access and refresh tokens, encrypted at rest, solely to
+        Project Console stores your Google access and refresh tokens, encrypted at rest, solely to
         maintain this connection between export requests. You can revoke this connection at any
-        time from <strong>Settings &gt; Integrations</strong> within Projector, which deletes the
+        time from <strong>Settings &gt; Integrations</strong> within Project Console, which deletes the
         stored tokens immediately. You can also revoke access directly from your
         <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener">Google Account permissions page</a>.
     </p>
@@ -198,9 +198,9 @@
     <p>
         CalOPPA has applied since July 1, 2004 and was amended in 2013 to add online-tracking disclosures.
         This policy identifies collected categories, information sources, recipients, review and correction
-        methods, change notices, and its effective date. Browser Do Not Track handling: No. Projector does not use third-party
+        methods, change notices, and its effective date. Browser Do Not Track handling: No. Project Console does not use third-party
         analytics, advertising, or social media tracking. Third parties do not collect information about users
-        over time and across services through Projector, other than the service providers listed in section 13,
+        over time and across services through Project Console, other than the service providers listed in section 13,
         which act on the operator's behalf.
     </p>
 

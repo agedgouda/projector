@@ -321,8 +321,8 @@ const submit = () => {
                         v-if="form.llm_driver === 'gemini'"
                         class="px-1 text-[10px] text-gray-400"
                     >
-                        Gemini requires your organization's own API key.
-                        Projector does not provide one.
+                        Gemini requires your organization's own API key. Project
+                        Console does not provide one.
                     </p>
                     <div
                         v-if="form.errors['llm_config.key']"
@@ -437,8 +437,8 @@ const submit = () => {
                         v-if="form.vector_driver === 'gemini'"
                         class="px-1 text-[10px] text-gray-400"
                     >
-                        Gemini requires your organization's own API key.
-                        Projector does not provide one.
+                        Gemini requires your organization's own API key. Project
+                        Console does not provide one.
                     </p>
                     <div
                         v-if="form.errors['vector_config.key']"

@@ -149,7 +149,7 @@ it('rejects an unbound channel', function () {
 
     postSlackCommand(slackCommandPayload(['channel_id' => 'C-unbound']))
         ->assertOk()
-        ->assertJsonFragment(['text' => "This channel isn't bound to a project yet — an org-admin can bind it from the organization's Configuration tab in Projector."]);
+        ->assertJsonFragment(['text' => "This channel isn't bound to a project yet — an org-admin can bind it from the organization's Configuration tab in Project Console."]);
 
     Bus::assertNotDispatched(CreateTaskFromSlackCommand::class);
 });
@@ -205,7 +205,7 @@ it('rejects an unlinked slack user for /events, mentioning events not tasks', fu
 
     postSlackCommand(slackCommandPayload(['command' => '/events', 'user_id' => 'U-unlinked']))
         ->assertOk()
-        ->assertJsonFragment(['text' => 'Connect your Slack account in Projector first, so events you create are attributed to you: '.route('integrations.edit')]);
+        ->assertJsonFragment(['text' => 'Connect your Slack account in Project Console first, so events you create are attributed to you: '.route('integrations.edit')]);
 
     Bus::assertNotDispatched(CreateEventFromSlackCommand::class);
 });

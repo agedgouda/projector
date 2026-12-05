@@ -295,7 +295,7 @@ const submitAdd = () => {
                         Frequently Asked Questions
                     </h1>
                     <p class="mt-3 text-sm text-gray-500 dark:text-gray-400">
-                        Find answers to common questions about Projector.
+                        Find answers to common questions about Project Console.
                     </p>
                 </div>
                 <div class="relative mx-auto w-full max-w-2xl">

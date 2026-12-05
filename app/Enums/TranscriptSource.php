@@ -3,7 +3,7 @@
 namespace App\Enums;
 
 /**
- * A third-party meeting notetaker that pushes finished meetings to Projector by webhook. Each
+ * A third-party meeting notetaker that pushes finished meetings to Project Console by webhook. Each
  * case has one adapter (see TranscriptWebhookAdapterResolver); the backing value is the
  * `{source}` segment of the ingest URL and is stored on TranscriptConnection.
  */
@@ -30,14 +30,14 @@ enum TranscriptSource: string
     public function apiKeyHelp(): string
     {
         return match ($this) {
-            self::Fathom => 'In Fathom, go to Settings → API Access and generate a key. Projector registers the webhook for you.',
-            self::Granola => 'In Granola, go to Settings → Connectors → API keys and create a personal key with access to personal notes (Business or Enterprise plan). Projector registers the webhook for you.',
-            self::Fireflies => 'In Fireflies, go to Integrations → Fireflies API and copy your key. After you connect, Projector shows you what to paste into Fireflies.',
+            self::Fathom => 'In Fathom, go to Settings → API Access and generate a key. Project Console registers the webhook for you.',
+            self::Granola => 'In Granola, go to Settings → Connectors → API keys and create a personal key with access to personal notes (Business or Enterprise plan). Project Console registers the webhook for you.',
+            self::Fireflies => 'In Fireflies, go to Integrations → Fireflies API and copy your key. After you connect, Project Console shows you what to paste into Fireflies.',
         };
     }
 
     /**
-     * Whether Projector registers the webhook itself. When it can't, the user copies the ingest
+     * Whether Project Console registers the webhook itself. When it can't, the user copies the ingest
      * URL and signing secret into the vendor's dashboard (see setupSteps()).
      */
     public function registersWebhook(): bool
@@ -46,7 +46,7 @@ enum TranscriptSource: string
     }
 
     /**
-     * Where the user enters the webhook when Projector can't register it.
+     * Where the user enters the webhook when Project Console can't register it.
      */
     public function setupUrl(): ?string
     {

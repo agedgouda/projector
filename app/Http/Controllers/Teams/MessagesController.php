@@ -46,7 +46,7 @@ class MessagesController extends Controller
         } elseif ($type === 'message' && is_string($serviceUrl) && is_string($conversationId)) {
             $this->replyImmediately($client, $serviceUrl, $conversationId, $tenantId);
 
-            ReplyToTeamsConversation::dispatch($serviceUrl, $conversationId, '✅ Queued reply from Projector (sent '.self::QUEUED_REPLY_DELAY_SECONDS.'s later from a background job).', $tenantId)
+            ReplyToTeamsConversation::dispatch($serviceUrl, $conversationId, '✅ Queued reply from Project Console (sent '.self::QUEUED_REPLY_DELAY_SECONDS.'s later from a background job).', $tenantId)
                 ->delay(now()->addSeconds(self::QUEUED_REPLY_DELAY_SECONDS));
         } else {
             Log::info('Received unhandled Teams activity', ['type' => $type]);
@@ -68,7 +68,7 @@ class MessagesController extends Controller
         ];
 
         try {
-            $client->sendToConversation($serviceUrl, $conversationId, '👋 Projector received your message.');
+            $client->sendToConversation($serviceUrl, $conversationId, '👋 Project Console received your message.');
             Log::info('Teams immediate reply delivered', $context);
         } catch (Throwable $e) {
             Log::error('Teams immediate reply failed: '.$e->getMessage(), $context);

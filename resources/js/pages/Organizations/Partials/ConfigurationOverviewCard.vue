@@ -1842,8 +1842,8 @@ const meetingNeedsSetup = computed(() => {
                         v-if="llmDriverForm.llm_driver === 'gemini'"
                         class="px-1 text-[10px] text-gray-400"
                     >
-                        Gemini requires your organization's own API key.
-                        Projector does not provide one.
+                        Gemini requires your organization's own API key. Project
+                        Console does not provide one.
                     </p>
                     <p
                         v-if="llmDriverForm.errors['llm_config.key']"
@@ -2031,8 +2031,8 @@ const meetingNeedsSetup = computed(() => {
                         v-if="vectorDriverForm.vector_driver === 'gemini'"
                         class="px-1 text-[10px] text-gray-400"
                     >
-                        Gemini requires your organization's own API key.
-                        Projector does not provide one.
+                        Gemini requires your organization's own API key. Project
+                        Console does not provide one.
                     </p>
                     <p
                         v-if="vectorDriverForm.errors['vector_config.key']"

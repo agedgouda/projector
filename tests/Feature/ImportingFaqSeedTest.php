@@ -21,7 +21,7 @@ it('seeds the Importing FAQ entries, in order, with keywords', function () {
 });
 
 it('points the overview at the Slack and Dropbox import entries that actually exist', function () {
-    $overview = Faq::where('category', 'Importing')->where('question', 'What are all the ways to import into Projector?')->firstOrFail();
+    $overview = Faq::where('category', 'Importing')->where('question', 'What are all the ways to import into Project Console?')->firstOrFail();
 
     $referenced = [
         'How do I import a task or event list by uploading a file in Slack?',

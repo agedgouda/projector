@@ -68,7 +68,7 @@ class CommandsController extends Controller
             ->first();
 
         if ($binding === null) {
-            return $this->ephemeral("This channel isn't bound to a project yet — an org-admin can bind it from the organization's Configuration tab in Projector.");
+            return $this->ephemeral("This channel isn't bound to a project yet — an org-admin can bind it from the organization's Configuration tab in Project Console.");
         }
 
         $identity = SlackUserIdentity::where('slack_team_id', $teamId)
@@ -79,7 +79,7 @@ class CommandsController extends Controller
         if ($identity === null) {
             $connectUrl = route('integrations.edit');
 
-            return $this->ephemeral("Connect your Slack account in Projector first, so {$noun}s you create are attributed to you: {$connectUrl}");
+            return $this->ephemeral("Connect your Slack account in Project Console first, so {$noun}s you create are attributed to you: {$connectUrl}");
         }
 
         if ($command === '/report') {

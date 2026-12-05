@@ -10,7 +10,7 @@ it('ships a bimi logo in svg tiny ps format', function () {
         ->and((string) $svg['baseProfile'])->toBe('tiny-ps')
         ->and((string) $svg['viewBox'])->toBe('0 0 500 500')
         ->and(isset($svg['x']) || isset($svg['y']))->toBeFalse()
-        ->and((string) $svg->title)->toBe('Projector');
+        ->and((string) $svg->title)->toBe('Project Console');
 
     expect(file_get_contents($path))
         ->not->toContain('<style')

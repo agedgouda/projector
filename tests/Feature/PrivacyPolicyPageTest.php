@@ -43,9 +43,9 @@ it('has no leftover typos from the source document', function () {
 it('describes the information collected and the providers it is shared with', function () {
     $this->get(route('privacy'))
         ->assertOk()
-        ->assertSee('Projector collects the following information to provide the service:')
+        ->assertSee('Project Console collects the following information to provide the service:')
         ->assertSee('This record does not include an IP address and is not linked to an account.')
-        ->assertSee('Projector does not use third-party')
+        ->assertSee('Project Console does not use third-party')
         ->assertSee('The operator shares personal data only with service providers')
         ->assertSee('DigitalOcean (hosting and infrastructure)')
         ->assertSee('Resend

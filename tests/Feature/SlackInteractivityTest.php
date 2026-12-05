@@ -204,7 +204,7 @@ it('opens an error modal for an unlinked slack user instead of the edit modal', 
 
         $text = $request['view']['blocks'][0]['text']['text'] ?? '';
 
-        return str_contains($text, 'Connect your Slack account in Projector first');
+        return str_contains($text, 'Connect your Slack account in Project Console first');
     });
 });
 

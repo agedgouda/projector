@@ -38,7 +38,7 @@ const pendingRecordings = computed(() =>
 // recording id so multiple pending recordings can each hold their own text at once.
 const customPrompts = reactive<Record<string, string>>({});
 
-// A "Recording only" meeting is transcribed by Projector, so it counts against the month's
+// A "Recording only" meeting is transcribed by Project Console, so it counts against the month's
 // transcription allowance — one with the provider's own transcript doesn't.
 const transcriptionLimitMessage = useTranscriptionLimit();
 const isBlockedByLimit = (recording: Recording) =>
@@ -106,12 +106,12 @@ const isBlockedByLimit = (recording: Recording) =>
                             >· {{ recording.duration_minutes }} min</template
                         >
                     </span>
-                    <!-- No provider transcript — Projector transcribes the recording itself on
+                    <!-- No provider transcript — Project Console transcribes the recording itself on
                          import (see App\Contracts\ProvidesRecordingAudio), which takes longer. -->
                     <span
                         v-if="recording.has_transcript === false"
                         class="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400"
-                        title="This meeting was recorded without a transcript. Projector will transcribe the recording when you import it."
+                        title="This meeting was recorded without a transcript. Project Console will transcribe the recording when you import it."
                     >
                         Recording only
                     </span>

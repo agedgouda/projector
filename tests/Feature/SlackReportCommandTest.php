@@ -283,7 +283,7 @@ it('rejects /report in an unbound channel', function () {
 
     postReportCommand(['channel_id' => 'C-unbound'])
         ->assertOk()
-        ->assertJsonFragment(['text' => "This channel isn't bound to a project yet — an org-admin can bind it from the organization's Configuration tab in Projector."]);
+        ->assertJsonFragment(['text' => "This channel isn't bound to a project yet — an org-admin can bind it from the organization's Configuration tab in Project Console."]);
 
     Bus::assertNotDispatched(GenerateReportFromSlackCommand::class);
 });

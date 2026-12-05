@@ -57,7 +57,7 @@ const statusMessages: Record<string, string> = {
     'slack-team-not-connected':
         "That Slack workspace isn't connected to any organization you belong to yet — an org-admin needs to connect it first.",
     'slack-identity-taken':
-        'That Slack account is already linked to a different Projector user.',
+        'That Slack account is already linked to a different Project Console user.',
 };
 
 const amberStatuses = new Set([
@@ -97,7 +97,8 @@ const amberStatuses = new Set([
                                         Click "Connect Google Account" below and
                                         sign in. On the consent screen, grant
                                         access when prompted — this is what lets
-                                        Projector create files in your Drive.
+                                        Project Console create files in your
+                                        Drive.
                                     </p>
                                     <p class="pt-1 font-semibold">
                                         If the button doesn't work

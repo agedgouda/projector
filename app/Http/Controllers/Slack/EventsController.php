@@ -87,7 +87,7 @@ class EventsController extends Controller
         }
 
         // Files the bot itself posts (a /report upload) come back through this same event. The bot
-        // is never a linked Projector user, so without this it would be told to "connect its Slack
+        // is never a linked Project Console user, so without this it would be told to "connect its Slack
         // account" — and if it ever were linked, would re-import its own report as tasks.
         if (filled($request->input('event.bot_id')) || SlackWorkspace::where('team_id', $teamId)->where('bot_user_id', $slackUserId)->exists()) {
             Log::info('Ignored a file shared by a bot', ['team_id' => $teamId, 'channel' => $channelId]);
@@ -135,7 +135,7 @@ class EventsController extends Controller
 
         if ($identity === null) {
             $connectUrl = route('integrations.edit');
-            $this->postToChannel($workspace->bot_access_token, $channelId, "Connect your Slack account in Projector first, so files you import are attributed to you: {$connectUrl}");
+            $this->postToChannel($workspace->bot_access_token, $channelId, "Connect your Slack account in Project Console first, so files you import are attributed to you: {$connectUrl}");
 
             return;
         }

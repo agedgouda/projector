@@ -23,7 +23,7 @@ class OrganizationInvitationMail extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'You\'ve been invited to join '.$this->organization->name.' on Projector',
+            subject: 'You\'ve been invited to join '.$this->organization->name.' on Project Console',
         );
     }
 

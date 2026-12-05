@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Terms of Service - Projector</title>
+    <title>Terms of Service - Project Console</title>
     <link rel="icon" href="/icon.svg" type="image/svg+xml">
     <style>
         body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 640px; margin: 0 auto; padding: 3rem 1.5rem; color: #1e293b; line-height: 1.6; }
@@ -32,8 +32,8 @@
 
     <h2>1. Agreement to these terms</h2>
     <p>
-        These Terms of Service are an agreement between you and KI Inc, the company that operates Projector
-        (&ldquo;we,&rdquo; &ldquo;us&rdquo;). They apply to the Projector website, web application, mobile app, and
+        These Terms of Service are an agreement between you and KI Inc, the company that operates Project Console
+        (&ldquo;we,&rdquo; &ldquo;us&rdquo;). They apply to the Project Console website, web application, mobile app, and
         integrations (together, the &ldquo;service&rdquo;). By creating an account or using the service, you agree to
         these terms and to the <a href="/privacy">Privacy Policy</a>. If you do not agree, do not use the service.
     </p>
@@ -61,7 +61,7 @@
         your account.
     </p>
     <p>
-        Work in Projector happens inside an organization. An organization's administrators control who belongs
+        Work in Project Console happens inside an organization. An organization's administrators control who belongs
         to it, what role each member has, its settings and integrations, and the content stored in it. If you
         join an organization by invitation, that organization's administrators may view, change, or remove the
         content you add to it, and may remove your access.
@@ -101,7 +101,7 @@
 
     <h2>7. AI features</h2>
     <p>
-        Projector uses artificial intelligence to generate summaries, action items, tasks, reports, and other
+        Project Console uses artificial intelligence to generate summaries, action items, tasks, reports, and other
         documents. AI output can be inaccurate, incomplete, or out of date. You are responsible for reviewing
         generated content before relying on it or sharing it. AI output is not professional, legal, financial,
         or other expert advice.
@@ -122,7 +122,7 @@
         participant before you record a meeting or upload a recording.
     </p>
     <p>
-        Recordings that are not approved in Projector are deleted after 10 days.
+        Recordings that are not approved in Project Console are deleted after 10 days.
     </p>
 
     <h2>9. Third-party services</h2>

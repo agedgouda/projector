@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * The source-agnostic core of "a file showed up somewhere Projector watches — turn it into
+ * The source-agnostic core of "a file showed up somewhere Project Console watches — turn it into
  * tasks/events/a document, or park it for a human to finish" — originally embedded directly in
  * ImportSlackFile, extracted so Slack and Dropbox (and any future source) call the exact same
  * classification/import logic instead of duplicating it. This class knows nothing about where
@@ -146,7 +146,7 @@ class FileImportProcessor
         }
 
         if (count($analysis['rows']) > self::MAX_ROWS) {
-            return "\"{$originalFilename}\" has more than ".self::MAX_ROWS." rows — that's too many to import automatically. Try the Import Wizard in Projector instead.";
+            return "\"{$originalFilename}\" has more than ".self::MAX_ROWS." rows — that's too many to import automatically. Try the Import Wizard in Project Console instead.";
         }
 
         // A project that has already confirmed how to handle a spreadsheet with this exact
@@ -173,7 +173,7 @@ class FileImportProcessor
                 $sourceLabel,
                 $contentHash,
                 'Uploaded via '.ucfirst($sourceLabel)." — couldn't automatically tell whether this is a task list, an event list, or which column has the name/title.",
-                "Couldn't automatically tell how to import \"{$originalFilename}\" — added it to the review queue in Projector's Import Wizard: ".$this->importIndexUrl($project)
+                "Couldn't automatically tell how to import \"{$originalFilename}\" — added it to the review queue in Project Console's Import Wizard: ".$this->importIndexUrl($project)
             );
         }
 
@@ -233,7 +233,7 @@ class FileImportProcessor
         }
 
         if (strlen($text) > self::MAX_TEXT_LENGTH) {
-            return "\"{$originalFilename}\" is too long to import automatically. Try the Import Wizard in Projector instead.";
+            return "\"{$originalFilename}\" is too long to import automatically. Try the Import Wizard in Project Console instead.";
         }
 
         $forcedType = $this->forcedTypeMatcher->match($project, $tagSignals, $exactFolderName);

@@ -3,8 +3,8 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>About Projector</title>
-    <meta name="description" content="Projector is a document-first, AI-assisted project and task management application.">
+    <title>About Project Console</title>
+    <meta name="description" content="Project Console is a document-first, AI-assisted project and task management application.">
     <link rel="icon" href="/icon.svg" type="image/svg+xml">
     <style>
         body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 640px; margin: 0 auto; padding: 3rem 1.5rem; color: #1e293b; line-height: 1.6; }
@@ -26,13 +26,13 @@
                 <path fill="#fff" d="M334.5,208.3l-9.9-5.7-23.6-13.6-34.9-20.2c-4-2.3-9,.6-9,5.2v14.9h-71.2c-34.6,0-62.8,28.1-62.8,62.8v144.7c0,13.6,11,24.6,24.6,24.6s24.6-11,24.6-24.6v-144.7c0-7.5,6.1-13.6,13.6-13.6h71.2v14.9c0,4.6,5,7.6,9,5.2l34.9-20.2,23.6-13.6,9.9-5.7c4-2.3,4-8.1,0-10.4Z"/>
             </g>
         </svg>
-        <h1>Projector</h1>
+        <h1>Project Console</h1>
     </div>
     <p class="tagline">A document-first, AI-assisted project and task management application.</p>
 
-    <h2>What Projector does</h2>
+    <h2>What Project Console does</h2>
     <p>
-        Projector helps teams turn raw meeting notes and transcripts into structured project
+        Project Console helps teams turn raw meeting notes and transcripts into structured project
         documentation, action items, and tasks using admin-defined AI pipelines. Humans review and
         approve every AI-generated document before it becomes a task, and every task stays linked
         back to the document it came from for full traceability.
@@ -40,10 +40,10 @@
 
     <h2>Google account connection</h2>
     <p>
-        Projector optionally lets a user connect their own Google account to export task reports
+        Project Console optionally lets a user connect their own Google account to export task reports
         directly to Google Sheets and Google Docs, created in that user's own Google Drive. This
         requests exactly one permission &mdash; <code>https://www.googleapis.com/auth/drive.file</code>,
-        access limited to files Projector itself creates &mdash; never access to a user's existing
+        access limited to files Project Console itself creates &mdash; never access to a user's existing
         Drive contents or any other Google service.
     </p>
 

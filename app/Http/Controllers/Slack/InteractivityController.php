@@ -103,10 +103,10 @@ class InteractivityController extends Controller
         }
 
         if ($binding === null) {
-            $view = $this->errorView($shortcut['title'], "This channel isn't bound to a project yet — an org-admin can bind it from the organization's Configuration tab in Projector.");
+            $view = $this->errorView($shortcut['title'], "This channel isn't bound to a project yet — an org-admin can bind it from the organization's Configuration tab in Project Console.");
         } elseif ($identity === null) {
             $connectUrl = route('integrations.edit');
-            $view = $this->errorView($shortcut['title'], "Connect your Slack account in Projector first, so {$shortcut['noun']}s you create are attributed to you: {$connectUrl}");
+            $view = $this->errorView($shortcut['title'], "Connect your Slack account in Project Console first, so {$shortcut['noun']}s you create are attributed to you: {$connectUrl}");
         } else {
             $view = $this->editView($shortcut['command'], $shortcut['title'], $teamId, $channelId, $slackUserId, $messageText);
         }

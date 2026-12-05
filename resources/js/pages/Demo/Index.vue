@@ -96,7 +96,7 @@ const resetTurnstile = (): void => {
 
 <template>
     <AuthBrandLayout
-        title="Try Projector"
+        title="Try Project Console"
         :description="
             company
                 ? `Explore a working demo account set up for ${company}. No sign-up needed.`
@@ -109,7 +109,7 @@ const resetTurnstile = (): void => {
             <p class="text-sm leading-relaxed text-muted-foreground">
                 What you'll do in
                 <strong class="font-bold text-projector-primary-500"
-                    >Projector</strong
+                    >Project Console</strong
                 >
             </p>
 
