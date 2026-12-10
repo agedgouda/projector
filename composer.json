@@ -108,6 +108,11 @@
         "allow-plugins": {
             "pestphp/pest-plugin": true,
             "php-http/discovery": true
+        },
+        "audit": {
+            "ignore": {
+                "PKSA-88pq-9bwm-q4nh": "laravel/mcp MCP client OAuth SSRF; dev-only via laravel/boost, client unused, no fixed release yet"
+            }
         }
     },
     "minimum-stability": "stable",
