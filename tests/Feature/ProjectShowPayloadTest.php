@@ -9,6 +9,7 @@ use App\Models\Project;
 use App\Models\User;
 use App\Services\MeetingTranscriptService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Role;
 
 uses(RefreshDatabase::class);
@@ -211,4 +212,21 @@ it('asks for a fresh recordings list only when the refresh header is sent', func
     ])->get(route('projects.show', $this->project))
         ->assertOk()
         ->assertJsonPath('props.recordingsData.recordings', []);
+});
+
+it('looks up the documents table columns only once per worker', function () {
+    $this->actingAs($this->user)->get(route('projects.show', $this->project))->assertOk();
+
+    DB::enableQueryLog();
+    $this->get(route('projects.show', $this->project))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('currentProject.documents.0.name', 'Own Document')
+            ->loadDeferredProps(fn ($reload) => $reload->has('calendarItems'))
+        );
+
+    $columnLookups = collect(DB::getQueryLog())
+        ->filter(fn (array $entry) => str_contains($entry['query'], 'a.attname as name'));
+
+    expect($columnLookups)->toBeEmpty();
 });

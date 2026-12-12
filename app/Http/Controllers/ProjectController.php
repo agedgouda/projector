@@ -252,6 +252,26 @@ class ProjectController extends Controller
     }
 
     /**
+     * The documents table's columns, minus embedding and content, read from the database once
+     * per worker. Under Octane this static lives as long as the worker, which is restarted on
+     * every deploy, after migrations have run, so the list can't go stale.
+     *
+     * @var list<string>|null
+     */
+    private static ?array $documentColumns = null;
+
+    /**
+     * @return list<string>
+     */
+    private static function documentColumns(): array
+    {
+        return self::$documentColumns ??= array_map(
+            fn (string $column) => 'documents.'.$column,
+            array_values(array_diff(Schema::getColumnListing('documents'), ['embedding', 'content'])),
+        );
+    }
+
+    /**
      * Every document column except the search embedding (never sent to the browser, and large),
      * with `content` read only for task types — the board shows task text, while other documents'
      * text (transcripts and the like) is only shown on their own page.
@@ -262,12 +282,7 @@ class ProjectController extends Controller
      */
     private function selectDocumentColumns(HasMany $query, array $taskTypes): HasMany
     {
-        $columns = array_map(
-            fn (string $column) => 'documents.'.$column,
-            array_values(array_diff(Schema::getColumnListing('documents'), ['embedding', 'content'])),
-        );
-
-        $query->select($columns);
+        $query->select(self::documentColumns());
 
         if ($taskTypes !== []) {
             $placeholders = implode(', ', array_fill(0, count($taskTypes), '?'));
