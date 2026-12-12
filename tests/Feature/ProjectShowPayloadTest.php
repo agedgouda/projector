@@ -7,6 +7,7 @@ use App\Models\DocumentTypeDefinition;
 use App\Models\Organization;
 use App\Models\Project;
 use App\Models\User;
+use App\Services\MeetingTranscriptService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Spatie\Permission\Models\Role;
 
@@ -149,6 +150,42 @@ it('still sends event text to the calendar', function () {
             ->loadDeferredProps(fn ($reload) => $reload
                 ->has('calendarItems', 1)
                 ->where('calendarItems.0.content', 'Event details')
+            )
+        );
+});
+
+it('does not call the meeting provider when a project page loads', function () {
+    $this->org->forceFill(['meeting_provider' => 'google_meet'])->save();
+    $service = Mockery::mock(MeetingTranscriptService::class);
+    $service->shouldNotReceive('listRecordings');
+    app()->instance(MeetingTranscriptService::class, $service);
+
+    $this->actingAs($this->user)
+        ->get(route('projects.show', $this->project))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->missing('recordingsData')
+            ->loadDeferredProps(fn ($reload) => $reload->missing('recordingsData'))
+        );
+});
+
+it('loads recordings only when the recordings tab asks for them', function () {
+    $this->org->forceFill(['meeting_provider' => 'google_meet'])->save();
+    $service = Mockery::mock(MeetingTranscriptService::class);
+    $service->shouldReceive('listRecordings')->once()->andReturn([
+        ['id' => 'rec-1', 'title' => 'Kickoff', 'started_at' => '2026-12-01T10:00:00Z', 'duration_minutes' => 30],
+    ]);
+    app()->instance(MeetingTranscriptService::class, $service);
+
+    $this->actingAs($this->user)
+        ->get(route('projects.show', $this->project))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->missing('recordingsData')
+            ->reloadOnly('recordingsData', fn ($reload) => $reload
+                ->has('recordingsData.recordings', 1)
+                ->where('recordingsData.recordings.0.id', 'rec-1')
+                ->where('recordingsData.providerError', null)
             )
         );
 });

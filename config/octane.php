@@ -55,6 +55,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Workers
+    |--------------------------------------------------------------------------
+    |
+    | The number of workers handling requests, used by octane:start when no
+    | --workers option is passed. "auto" starts one per CPU, which on a
+    | one-CPU server means one slow request makes every other request wait.
+    |
+    */
+
+    'workers' => env('OCTANE_WORKERS', 'auto'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Octane Listeners
     |--------------------------------------------------------------------------
     |

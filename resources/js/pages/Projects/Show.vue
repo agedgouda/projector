@@ -390,21 +390,12 @@ const handleTransition = (
     isSheetOpen.value = false;
 };
 
-// recordingsData is a deferred prop backed by a live call to the meeting provider's API
-// (see ProjectController::show()) — expensive enough that it's excluded from the reload
-// every other tab switch already triggers here, so clicking Tasks/Calendar/etc. doesn't
-// hit that API each time. Landing on Recordings specifically is the one exception: it's
-// included so the list is checked fresh instead of showing whatever was cached from the
-// last time this page loaded (see isRefreshingRecordings/refreshRecordings below for the
-// same check triggered manually, without a tab switch).
-//
-// A direct/deep link straight to ?tab=recordings never calls updateTab() below (no click
-// happened, so nothing sets this true) — Inertia's own automatic first-load fetch for a
-// deferred prop still runs, but silently, with no button-spinner feedback, only the
-// separate <Deferred> skeleton fallback. Initialized true for exactly that case (already on
-// the Recordings tab, data not in yet) and cleared once recordingsData actually arrives, so
-// the same "Checking…" state covers every path recordingsData can load through, not just
-// the ones this component itself triggers.
+// recordingsData is an optional prop backed by a live call to the meeting provider's API
+// (see ProjectController::show()): it is never sent with a page load, only when asked for.
+// updateTab() below includes it when landing on Recordings, refreshRecordings() fetches it
+// on demand, and opening the page already on the Recordings tab (a ?tab=recordings link, or
+// the remembered tab after switching projects) fetches it on mount. isRefreshingRecordings
+// drives the "Checking…" state for all three, and clears once recordingsData arrives.
 const isRefreshingRecordings = ref(
     activeTab.value === 'recordings' && props.recordingsData === undefined,
 );
@@ -415,6 +406,15 @@ watch(
         if (data !== undefined) isRefreshingRecordings.value = false;
     },
 );
+
+onMounted(() => {
+    if (
+        activeTab.value === 'recordings' &&
+        props.recordingsData === undefined
+    ) {
+        refreshRecordings();
+    }
+});
 
 const switchProject = (projectId: number | string) => {
     router.get('/projects/' + projectId);

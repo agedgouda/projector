@@ -196,7 +196,11 @@ class ProjectController extends Controller
                 && filled(config('services.google.app_id')),
             'googleApiKey' => config('services.google.api_key'),
             'googleAppId' => config('services.google.app_id'),
-            'recordingsData' => Inertia::defer(function () use ($project, $service, $organization, $canManageTranscripts) {
+            /**
+             * Optional rather than deferred: it calls the meeting provider's API, so it is only
+             * fetched when the Recordings tab asks for it, not after every project page load.
+             */
+            'recordingsData' => Inertia::optional(function () use ($project, $service, $organization, $canManageTranscripts) {
                 $importedIds = $project->documents()
                     ->whereNotNull('metadata->recording_id')
                     ->get(['metadata'])
@@ -236,7 +240,7 @@ class ProjectController extends Controller
                     'providerError' => $providerError,
                     'canManage' => $canManageTranscripts,
                 ];
-            })->once(),
+            }),
         ]);
     }
 
