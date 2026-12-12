@@ -36,7 +36,7 @@
         "@capacitor/android": "^8.6.3",
         "@capacitor/cli": "^8.6.3",
         "@capacitor/core": "^8.6.3",
-        "@capacitor/ios": "^8.6.3",
+        "@capacitor/ios": "^9.1.1",
         "@inertiajs/vue3": "^3.11.0",
         "@internationalized/date": "^3.12.4",
         "@lucide/vue": "^1.88.0",
