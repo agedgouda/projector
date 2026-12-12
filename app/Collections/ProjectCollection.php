@@ -2,6 +2,7 @@
 
 namespace App\Collections;
 
+use App\Models\DocumentTypeDefinition;
 use App\Models\Project;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -41,10 +42,38 @@ class ProjectCollection extends Collection
     }
 
     /**
-     * For the Unified Dashboard.
-     * Loads documents once so we can split them into Tasks and Documentation in memory.
+     * For the All Tasks board: the switcher context plus each project's task documents only
+     * (whichever types its organization's catalog flags is_task), without comments — the task
+     * sheet fetches a task's comments when it opens.
      */
     public function withDashboardContext(): self
+    {
+        $this->withSwitcherContext();
+
+        $organizationIds = $this->map(fn (Project $project) => $project->organization_id)->unique();
+
+        foreach ($organizationIds as $organizationId) {
+            $taskTypes = DocumentTypeDefinition::catalogForOrganization($organizationId)
+                ->filter(fn (DocumentTypeDefinition $definition) => $definition->is_task)
+                ->keys()
+                ->all();
+
+            $this->filter(fn (Project $project) => $project->organization_id === $organizationId)->load([
+                'documents' => fn ($q) => $q->whereIn('type', $taskTypes)
+                    ->with(['assignee', 'creator', 'categories'])
+                    ->latest(),
+            ]);
+        }
+
+        return $this;
+    }
+
+    /**
+     * For a project list shown alongside one open project (the project page's switcher):
+     * everything a task sheet needs to look up about a task's project (columns, tags,
+     * assignable users), but none of the projects' documents.
+     */
+    public function withSwitcherContext(): self
     {
         return $this->load([
             'lifecycleTemplate.lifecycleSteps',
@@ -55,13 +84,10 @@ class ProjectCollection extends Collection
             'kanbanColumns',
             'categories',
             'parent.categories',
-            'documents' => function ($q) {
-                $q->with(['assignee', 'creator', 'categories', 'comments.user'])->latest();
-            },
         ])->each(fn (Project $p) => $p->withResolvedFamilyCategories());
     }
 
-    public function findCurrent(?string $id)
+    public function findCurrent(?string $id): ?Project
     {
         return $id ? $this->where('id', $id)->first() : $this->first();
     }
@@ -70,7 +96,7 @@ class ProjectCollection extends Collection
      * Intelligent current project resolver.
      * Handles the fallback to the first project if the ID is missing or invalid.
      */
-    public function resolveCurrent(?string $id)
+    public function resolveCurrent(?string $id): ?Project
     {
         $current = $id ? $this->where('id', $id)->first() : null;
 
@@ -84,8 +110,12 @@ class ProjectCollection extends Collection
      */
     public function asKanbanData(): array
     {
-        return $this->mapWithKeys(fn (Project $project) => [
-            (string) $project->id => $project->getKanbanDocuments(),
-        ])->toArray();
+        $kanbanData = [];
+
+        foreach ($this as $project) {
+            $kanbanData[(string) $project->id] = $project->getKanbanDocuments()->all();
+        }
+
+        return $kanbanData;
     }
 }

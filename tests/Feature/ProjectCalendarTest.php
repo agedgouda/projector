@@ -238,7 +238,8 @@ it('exposes calendarItems on the project show page, including sub-project items'
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->component('Projects/Show')
-            ->has('calendarItems', 2)
+            ->missing('calendarItems')
+            ->loadDeferredProps(fn ($reload) => $reload->has('calendarItems', 2))
         );
 });
 

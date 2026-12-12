@@ -7,6 +7,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { toast } from 'vue-sonner';
 
 import AppLayout from '@/layouts/AppLayout.vue';
+import dashboardRoutes from '@/routes/dashboard/index';
 
 import { useKanbanBoard } from '@/composables/kanban/useKanbanBoard';
 import {
@@ -30,6 +31,8 @@ const props = defineProps<{
     clients: Client[];
     currentOrganization: { id: string; name: string } | null;
     canViewProjectDetails: boolean;
+    // Ids of documents that have AI-generated children, for the task sheet's reprocess option.
+    aiProcessedParentIds: string[];
 }>();
 
 const page = usePage<{ flash?: { success?: string; error?: string } }>();
@@ -149,9 +152,9 @@ onKeyStroke('Escape', () => {
 const breadcrumbs = computed(() => [
     {
         title: props.currentOrganization
-            ? `Dashboard ${props.currentOrganization.name}`
-            : 'Dashboard',
-        href: '/dashboard',
+            ? `All Tasks ${props.currentOrganization.name}`
+            : 'All Tasks',
+        href: dashboardRoutes.all().url,
     },
 ]);
 
@@ -212,23 +215,11 @@ const handleTransition = async (
     }
 };
 
-// Reprocessable types based on the selected document's project
-const selectedDocumentProject = computed(
-    () =>
-        props.projects.find(
-            (p) => p.id === (selectedDocument.value as any)?.project_id,
-        ) ?? null,
-);
 const { reprocessableTypes } = useWorkflow();
 
-const aiProcessedParentIds = computed(() => {
-    const ids = new Set<string>();
-    const docs = selectedDocumentProject.value?.documents ?? [];
-    docs.forEach((d: ProjectDocument) => {
-        if (d.parent_id) ids.add(d.parent_id);
-    });
-    return ids;
-});
+const aiProcessedParentIds = computed(
+    () => new Set(props.aiProcessedParentIds.map(String)),
+);
 </script>
 
 <template>

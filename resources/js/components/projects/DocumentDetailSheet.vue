@@ -97,6 +97,48 @@ const emit = defineEmits<{
 }>();
 const page = usePage<AppPageProps>();
 
+// The project page doesn't send comments with its documents (they'd be a large share of the
+// page for threads almost nobody opens), so the sheet fetches the shown document's own
+// thread itself. Falls back to whatever `document.comments` the caller already has (the
+// Dashboard still sends them) until the fetch lands.
+const fetchedComments = ref<Comment[] | null>(null);
+const shownDocumentId = computed(() =>
+    props.mode === 'create' ? null : (props.document?.id ?? null),
+);
+
+const loadComments = async (documentId: string | number) => {
+    let comments: Comment[];
+    try {
+        const { data } = await axios.get<{ comments: Comment[] }>('/comments', {
+            params: { type: 'document', id: documentId },
+        });
+        comments = data.comments;
+    } catch {
+        comments = props.document?.comments ?? [];
+    }
+    if (String(shownDocumentId.value) === String(documentId)) {
+        fetchedComments.value = comments;
+    }
+};
+
+watch(
+    shownDocumentId,
+    (documentId) => {
+        fetchedComments.value = null;
+        if (documentId !== null) void loadComments(documentId);
+    },
+    { immediate: true },
+);
+
+const shownComments = computed(
+    () => fetchedComments.value ?? props.document?.comments ?? null,
+);
+
+const handleCommentsChanged = (documentId: string | number) => {
+    void loadComments(documentId);
+    emit('comments-changed', documentId);
+};
+
 const currentProject = computed(
     () => (page.props as any).currentProject as Project | null,
 );
@@ -1366,15 +1408,21 @@ const handleUpdate = (field: string, value: any) => {
                                 Discussion
                             </h4>
                             <CommentSection
-                                :comments="document!.comments ?? []"
+                                v-if="shownComments"
+                                :comments="shownComments"
                                 commentable-type="document"
                                 :commentable-id="document!.id"
                                 :mentionable-users="mentionableUsers"
                                 :project-id="String(document!.project_id)"
-                                @changed="
-                                    emit('comments-changed', document!.id)
-                                "
+                                @changed="handleCommentsChanged(document!.id)"
                             />
+                            <div v-else class="grid animate-pulse gap-3">
+                                <div
+                                    v-for="i in 2"
+                                    :key="i"
+                                    class="h-14 rounded-xl bg-gray-100 dark:bg-gray-800"
+                                />
+                            </div>
                         </div>
                     </section>
                 </div>

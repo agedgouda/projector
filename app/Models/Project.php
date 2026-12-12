@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Collections\ProjectCollection;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -19,7 +21,7 @@ use Spatie\MediaLibrary\InteractsWithMedia;
  * @property string $id
  * @property bool $inactive
  * @property string|null $logo_url
- * @property \Illuminate\Database\Eloquent\Collection<int, Document> $documents
+ * @property EloquentCollection<int, Document> $documents
  */
 class Project extends Model implements HasMedia
 {
@@ -75,6 +77,8 @@ class Project extends Model implements HasMedia
     /**
      * Register the Custom Collection for Pipeline logic.
      *
+     * @param  array<int|string, Project>  $models
+     *
      * @phpstan-ignore method.childReturnType
      */
     public function newCollection(array $models = []): ProjectCollection
@@ -91,7 +95,7 @@ class Project extends Model implements HasMedia
         return $this->newCollection([$this])->withFullPipeline()->first();
     }
 
-    public function getOrganizationIdAttribute()
+    public function getOrganizationIdAttribute(): ?string
     {
         $orgId = $this->client?->organization_id;
 
@@ -107,6 +111,8 @@ class Project extends Model implements HasMedia
 
     /**
      * Get the client that owns the project.
+     *
+     * @return BelongsTo<Client, $this>
      */
     public function client(): BelongsTo
     {
@@ -133,6 +139,9 @@ class Project extends Model implements HasMedia
         return $this->hasMany(Document::class, 'project_id');
     }
 
+    /**
+     * @return HasMany<DismissedRecording, $this>
+     */
     public function dismissedRecordings(): HasMany
     {
         return $this->hasMany(DismissedRecording::class, 'project_id');
@@ -158,6 +167,8 @@ class Project extends Model implements HasMedia
 
     /**
      * Get the current lifecycle step for this project.
+     *
+     * @return BelongsTo<LifecycleStep, $this>
      */
     public function currentLifecycleStep(): BelongsTo
     {
@@ -166,6 +177,8 @@ class Project extends Model implements HasMedia
 
     /**
      * Get the tasks associated with the project.
+     *
+     * @return HasMany<Task, $this>
      */
     public function tasks(): HasMany
     {
@@ -266,7 +279,7 @@ class Project extends Model implements HasMedia
         $root = $this->familyRoot();
         $root->loadMissing('children:id,parent_id');
 
-        return [(string) $root->id, ...$root->children->pluck('id')->map(fn ($id) => (string) $id)];
+        return [$root->id, ...$root->children->map(fn (Project $child) => $child->id)->values()->all()];
     }
 
     /**
@@ -287,8 +300,11 @@ class Project extends Model implements HasMedia
 
     /**
      * Multi-tenant visibility scope.
+     *
+     * @param  Builder<Project>  $query
+     * @return Builder<Project>
      */
-    public function scopeVisibleTo($query, User $user, ?string $orgId = null)
+    public function scopeVisibleTo(Builder $query, User $user, ?string $orgId = null): Builder
     {
         $currentOrgId = $orgId ?? getPermissionsTeamId();
 
@@ -370,8 +386,10 @@ class Project extends Model implements HasMedia
      * Get only the documentation documents (non-tasks). A document's type doesn't need to be
      * declared anywhere in advance — anything not flagged is_task in the catalog counts as
      * documentation, since documents can be produced by any protocol's recipe.
+     *
+     * @return EloquentCollection<int, Document>
      */
-    public function getDocumentationPipe()
+    public function getDocumentationPipe(): EloquentCollection
     {
         $catalog = $this->documentTypeCatalog();
 
@@ -383,8 +401,10 @@ class Project extends Model implements HasMedia
 
     /**
      * Get documents grouped for Kanban (tasks).
+     *
+     * @return Collection<array-key, EloquentCollection<int, Document>>
      */
-    public function getKanbanPipe()
+    public function getKanbanPipe(): Collection
     {
         $catalog = $this->documentTypeCatalog();
 
@@ -395,6 +415,8 @@ class Project extends Model implements HasMedia
 
     /**
      * Get this project's own task documents enriched with type_label from the catalog.
+     *
+     * @return Collection<int, array<string, mixed>>
      */
     public function getKanbanDocuments(): Collection
     {

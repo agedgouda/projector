@@ -7,6 +7,7 @@ use App\Http\Requests\ProjectRequest;
 use App\Jobs\EvaluateProjectDescription;
 use App\Models\Client;
 use App\Models\Document;
+use App\Models\DocumentTypeDefinition;
 use App\Models\Organization;
 use App\Models\Project;
 use App\Models\User;
@@ -14,13 +15,16 @@ use App\Services\MeetingTranscriptService;
 use App\Services\MembershipGuard;
 use App\Services\Reports\CalendarExportBuilder;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Schema;
 use Inertia\Inertia;
+use Inertia\Response as InertiaResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ProjectController extends Controller
@@ -28,7 +32,7 @@ class ProjectController extends Controller
     /** @var list<string> */
     private const PROJECT_TABS = ['tasks', 'reports', 'calendar', 'hierarchy', 'recordings'];
 
-    public function create(Request $request)
+    public function create(Request $request): InertiaResponse
     {
         Gate::authorize('create', Project::class);
 
@@ -63,13 +67,15 @@ class ProjectController extends Controller
         ]);
     }
 
-    public function index(Request $request)
+    public function index(Request $request): InertiaResponse
     {
         Gate::authorize('viewAny', Project::class);
 
         $orgId = $request->query('org') ?? $request->cookie('last_org_id') ?? getPermissionsTeamId();
+        $orgId = is_string($orgId) || is_int($orgId) ? (string) $orgId : null;
 
         $user = $request->user();
+        abort_unless($user instanceof User, 403);
 
         // Security: If not a Super-Admin and not assigned to any organization, deny.
         if (! $user->hasRole('super-admin') && $user->organizations()->doesntExist()) {
@@ -90,7 +96,7 @@ class ProjectController extends Controller
         ]);
     }
 
-    public function show(Project $project, Request $request, MeetingTranscriptService $service)
+    public function show(Project $project, Request $request, MeetingTranscriptService $service): InertiaResponse
     {
         Gate::authorize('view', $project);
 
@@ -101,7 +107,7 @@ class ProjectController extends Controller
         }
 
         // 1. Get projects using your custom collection
-        $projects = Project::visibleTo($user)->where('inactive', false)->latest()->with(['media', 'parent.media'])->get()->withDashboardContext()
+        $projects = Project::visibleTo($user)->where('inactive', false)->latest()->with(['media', 'parent.media'])->get()->withSwitcherContext()
             ->map(fn (Project $p) => array_merge($p->toArray(), ['logo_url' => $p->logo_url]));
 
         if ($projects->isEmpty()) {
@@ -117,7 +123,8 @@ class ProjectController extends Controller
 
         $tab = $this->resolveActiveTab($request);
 
-        $organization = $project->client->organization;
+        $organization = $project->client?->organization;
+        abort_unless($organization instanceof Organization, 404);
 
         setPermissionsTeamId(null);
         $user->unsetRelation('roles');
@@ -127,11 +134,19 @@ class ProjectController extends Controller
         $orgRole = $user->roleInOrganization($organization->id);
         $canManageTranscripts = $isSuperAdmin || in_array($orgRole, ['org-admin', 'project-lead']);
 
+        $taskTypes = array_values($project->documentTypeCatalog()
+            ->filter(fn (DocumentTypeDefinition $definition) => $definition->is_task)
+            ->keys()
+            ->all());
+
         // Load documents (with all needed relationships) before calling
         // getKanbanDocuments(), so it uses the already-loaded collection instead
         // of lazy-loading documents without eager-loaded relationships.
         $project->load([
-            'documents' => fn ($q) => $q->with(['creator', 'editor', 'assignee', 'pendingAssignee', 'lastAiTemplate:id,name', 'categories', 'comments.user'])->latest(),
+            // Comments are left out: the task sheet fetches a task's comments when it opens.
+            'documents' => fn (HasMany $q) => $this->selectDocumentColumns($q, $taskTypes)
+                ->with(['creator', 'editor', 'assignee', 'pendingAssignee', 'lastAiTemplate:id,name', 'categories'])
+                ->latest(),
             'media',
             'parent.media',
             'parent.categories',
@@ -139,7 +154,6 @@ class ProjectController extends Controller
             'currentLifecycleStep',
             'kanbanColumns',
             'categories',
-            'children.documents.categories',
             // Populates the assignee filter on the Reports tab's task search form
             // (see resources/js/components/reports/TaskSearchForm.vue) — same
             // merged users+invitations list used by the document assignee picker.
@@ -150,6 +164,9 @@ class ProjectController extends Controller
 
         $kanbanData = [(string) $project->id => $project->getKanbanDocuments()];
 
+        // The board above keeps its tasks' text; the page's own document list doesn't need any.
+        $project->documents->each(fn (Document $document) => $document->makeHidden('content'));
+
         cookie()->queue(cookie()->forever('last_project_id', $project->id));
         cookie()->queue(cookie()->forever('last_active_tab', $tab));
         cookie()->queue(cookie()->forever('last_org_id', (string) $organization->id));
@@ -158,7 +175,14 @@ class ProjectController extends Controller
             'projects' => $projects,
             'currentProject' => array_merge($project->toArray(), ['logo_url' => $project->logo_url]),
             'kanbanData' => $kanbanData,
-            'calendarItems' => $project->calendarItems(),
+            'calendarItems' => Inertia::defer(function () use ($project, $taskTypes) {
+                $calendarDocuments = fn (HasMany $q) => $this->selectDocumentColumns($q, [])
+                    ->whereIn('type', [...$taskTypes, 'event'])
+                    ->addSelect('documents.content')
+                    ->with('categories');
+
+                return $project->load(['documents' => $calendarDocuments, 'children.documents' => $calendarDocuments])->calendarItems();
+            }),
             'activeTab' => $tab,
             'clients' => $clients,
             'documentTypeCatalog' => $project->documentTypeCatalog()->values(),
@@ -217,10 +241,43 @@ class ProjectController extends Controller
     }
 
     /**
+     * Every document column except the search embedding (never sent to the browser, and large),
+     * with `content` read only for task types — the board shows task text, while other documents'
+     * text (transcripts and the like) is only shown on their own page.
+     *
+     * @param  HasMany<Document, Project>  $query
+     * @param  list<string>  $taskTypes
+     * @return HasMany<Document, Project>
+     */
+    private function selectDocumentColumns(HasMany $query, array $taskTypes): HasMany
+    {
+        $columns = array_map(
+            fn (string $column) => 'documents.'.$column,
+            array_values(array_diff(Schema::getColumnListing('documents'), ['embedding', 'content'])),
+        );
+
+        $query->select($columns);
+
+        if ($taskTypes !== []) {
+            $placeholders = implode(', ', array_fill(0, count($taskTypes), '?'));
+            $query->selectRaw("case when documents.type in ({$placeholders}) then documents.content end as content", $taskTypes);
+        }
+
+        return $query;
+    }
+
+    /**
      * The calendar export's filters as the on-screen calendar sends them: sub-projects hidden
      * (?hidden_subprojects[]=...), tags (?tags[]=..., "none" for untagged), and the Tasks/Events
      * toggle (?show_tasks=&show_events=, each defaulting to true so a bare export link shows
      * everything).
+     *
+     * @return Collection<int, array{
+     *     id: string, name: string|null, content: string|null, type: string, is_task: bool,
+     *     project_id: string, project_name: string, is_subproject: bool,
+     *     due_at: string|null, external_due_at: string|null, start_at: string|null, task_status: string,
+     *     categories: array<int, array{id: string, name: string, color: string}>
+     * }>
      */
     private function calendarExportItems(Request $request, Project $project): Collection
     {
@@ -299,7 +356,7 @@ class ProjectController extends Controller
      * Store a newly created project.
      * Uses ProjectRequest to handle context-switching and authorization.
      */
-    public function store(ProjectRequest $request)
+    public function store(ProjectRequest $request): RedirectResponse|JsonResponse
     {
         $request->validate([
             'logo' => ['nullable', 'image', 'mimes:jpeg,png,webp,gif', 'max:5120'],
@@ -343,7 +400,7 @@ class ProjectController extends Controller
         }
     }
 
-    public function update(ProjectRequest $request, Project $project)
+    public function update(ProjectRequest $request, Project $project): RedirectResponse
     {
         try {
             Gate::authorize('update', $project);
@@ -384,7 +441,7 @@ class ProjectController extends Controller
         }
     }
 
-    public function destroy(Project $project)
+    public function destroy(Project $project): RedirectResponse
     {
         setPermissionsTeamId($project->organization_id);
 
@@ -398,7 +455,7 @@ class ProjectController extends Controller
         $message = 'Project was successfully deleted.';
 
         $redirectTo = request()->get('redirect_to');
-        if ($redirectTo && str_starts_with($redirectTo, '/') && ! str_starts_with($redirectTo, '//')) {
+        if (is_string($redirectTo) && str_starts_with($redirectTo, '/') && ! str_starts_with($redirectTo, '//')) {
             return redirect($redirectTo)->with('success', $message);
         }
 
@@ -412,12 +469,12 @@ class ProjectController extends Controller
 
         $project->update(['inactive' => false]);
 
-        $project->client->update(['inactive' => false]);
+        $project->client?->update(['inactive' => false]);
 
         return back()->with('success', 'Project reactivated.');
     }
 
-    public function storeDocument(Request $request, Project $project)
+    public function storeDocument(Request $request, Project $project): RedirectResponse
     {
         setPermissionsTeamId($project->organization_id);
 

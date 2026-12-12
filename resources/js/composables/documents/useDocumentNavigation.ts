@@ -1,4 +1,4 @@
-import { dashboard } from '@/routes';
+import dashboardRoutes from '@/routes/dashboard/index';
 import projectDocumentsRoutes from '@/routes/projects/documents/index';
 import projectRoutes from '@/routes/projects/index';
 import { router } from '@inertiajs/vue3';
@@ -60,7 +60,7 @@ export function useDocumentNavigation(
         const returnUrl = getReturnUrl();
         const fromUrl = new URLSearchParams(window.location.search).get('from');
         const isDashboard =
-            fromUrl && new URL(fromUrl).pathname === dashboard().url;
+            fromUrl && new URL(fromUrl).pathname === dashboardRoutes.all().url;
         const ancestors = buildAncestors();
 
         const ancestorCrumbs = ancestors.map((a) => ({
@@ -70,7 +70,7 @@ export function useDocumentNavigation(
 
         if (isDashboard) {
             return [
-                { title: 'Dashboard', href: returnUrl },
+                { title: 'All Tasks', href: returnUrl },
                 ...ancestorCrumbs,
                 { title: item?.name || 'New Document', href: '' },
             ];

@@ -67,7 +67,7 @@ const props = defineProps<{
     projects: Project[];
     currentProject: (Project & { logo_url?: string | null }) | null;
     kanbanData: Record<string, ProjectDocument[]>;
-    calendarItems: CalendarItem[];
+    calendarItems?: CalendarItem[];
     activeTab: string;
     clients: Client[];
     documentTypeCatalog: DocumentSchemaItem[];
@@ -427,6 +427,14 @@ const updateTab = (tab: string) => {
     const isRecordingsTab = tab === 'recordings';
     if (isRecordingsTab) isRefreshingRecordings.value = true;
 
+    // calendarItems is deferred too: left out here it would come back empty after every tab
+    // switch and remount the calendar (losing the month shown), so it's kept as-is and only
+    // refreshed when landing on the Calendar tab itself.
+    const excludedProps = [
+        ...(isRecordingsTab ? [] : ['recordingsData']),
+        ...(tab === 'calendar' ? [] : ['calendarItems']),
+    ];
+
     router.get(
         window.location.pathname,
         {
@@ -437,7 +445,7 @@ const updateTab = (tab: string) => {
             preserveState: true,
             preserveScroll: true,
             replace: true,
-            except: isRecordingsTab ? [] : ['recordingsData'],
+            except: excludedProps,
             onFinish: () => {
                 isRefreshingRecordings.value = false;
             },
@@ -944,13 +952,25 @@ watch(
                         Import Data
                     </Button>
                 </Teleport>
-                <ProjectCalendar
-                    :project-id="currentProject.id"
-                    :items="calendarItems"
-                    :can-manage-imports="canManageTranscripts"
-                    @import-events="openEventImport"
-                    @open-item="openCalendarItem"
-                />
+                <Deferred data="calendarItems">
+                    <template #fallback>
+                        <div class="grid animate-pulse grid-cols-7 gap-1">
+                            <div
+                                v-for="i in 35"
+                                :key="i"
+                                class="h-24 rounded-md bg-gray-100 dark:bg-gray-800"
+                            />
+                        </div>
+                    </template>
+
+                    <ProjectCalendar
+                        :project-id="currentProject.id"
+                        :items="calendarItems!"
+                        :can-manage-imports="canManageTranscripts"
+                        @import-events="openEventImport"
+                        @open-item="openCalendarItem"
+                    />
+                </Deferred>
             </div>
 
             <div v-show="activeTab === 'hierarchy'">

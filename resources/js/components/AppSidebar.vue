@@ -16,6 +16,7 @@ import {
 
 // 1. Import your Wayfinder routes
 import { dashboard } from '@/routes';
+import dashboardRoutes from '@/routes/dashboard/index';
 import importWizardRoutes from '@/routes/import/index';
 import organizationRoutes from '@/routes/organizations/index';
 import projectRoutes from '@/routes/projects/index';
@@ -33,6 +34,7 @@ import {
     Building2,
     CalendarDays,
     Files,
+    FolderKanban,
     HelpCircle,
     LayoutGrid,
     TriangleAlert,
@@ -72,6 +74,11 @@ const mainNavItems = computed<NavItem[]>(() => [
         title: 'Dashboard',
         href: dashboard(),
         icon: LayoutGrid,
+    },
+    {
+        title: 'All Tasks',
+        href: dashboardRoutes.all(),
+        icon: FolderKanban,
     },
     {
         title: 'Status Meetings',

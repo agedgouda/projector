@@ -248,6 +248,10 @@ Route::middleware(['auth'])->group(function () {
     // Main Entry Point
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
+    // The cross-project board of every task, reached from the sidebar's "All Tasks" link —
+    // /dashboard itself returns to the last project page viewed (see DashboardController::index()).
+    Route::get('/dashboard/all', [DashboardController::class, 'all'])->name('dashboard.all');
+
     // Demo of dashboard redesign "option 2" — not linked from navigation, see DashboardController::demo().
     Route::get('/dashboard2', [DashboardController::class, 'demo'])->name('dashboard.demo');
 
