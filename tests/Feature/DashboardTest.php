@@ -4,6 +4,7 @@ use App\Models\Client;
 use App\Models\Organization;
 use App\Models\Project;
 use App\Models\User;
+use App\Support\LastViewedProjects;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Spatie\Permission\Models\Role;
@@ -122,5 +123,78 @@ describe('last project redirect', function () {
             ->withCookie('last_project_id', $this->project->id)
             ->get(route('dashboard', ['org' => $otherOrg->id]))
             ->assertOk();
+    });
+
+    describe('per organization', function () {
+        beforeEach(function () {
+            $this->otherOrg = Organization::create(['name' => 'Other Org']);
+            $this->otherOrg->users()->attach($this->user->id, ['role' => 'org-admin']);
+            $otherClient = Client::create([
+                'organization_id' => $this->otherOrg->id,
+                'company_name' => 'Other Client',
+                'contact_name' => 'John Doe',
+                'contact_phone' => '555-9876',
+            ]);
+            $this->otherProject = Project::create([
+                'name' => 'Other Project',
+                'client_id' => $otherClient->id,
+            ]);
+        });
+
+        it('remembers the project viewed in each organization', function () {
+            $firstVisit = $this->actingAs($this->user)
+                ->get(route('projects.show', $this->project))
+                ->assertOk()
+                ->assertCookie(LastViewedProjects::COOKIE, json_encode([$this->org->id => $this->project->id]))
+                ->getCookie(LastViewedProjects::COOKIE)
+                ->getValue();
+
+            $this->withCookie(LastViewedProjects::COOKIE, $firstVisit)
+                ->get(route('projects.show', $this->otherProject))
+                ->assertOk()
+                ->assertCookie(LastViewedProjects::COOKIE, json_encode([
+                    $this->org->id => $this->project->id,
+                    $this->otherOrg->id => $this->otherProject->id,
+                ]));
+        });
+
+        it('returns to each organization\'s own last project when switching back', function () {
+            $projectIds = json_encode([
+                $this->org->id => $this->project->id,
+                $this->otherOrg->id => $this->otherProject->id,
+            ]);
+
+            $this->actingAs($this->user)
+                ->withCookie(LastViewedProjects::COOKIE, $projectIds)
+                ->get(route('dashboard', ['org' => $this->org->id]))
+                ->assertRedirect(route('projects.show', $this->project));
+
+            $this->actingAs($this->user)
+                ->withCookie(LastViewedProjects::COOKIE, $projectIds)
+                ->get(route('dashboard', ['org' => $this->otherOrg->id]))
+                ->assertRedirect(route('projects.show', $this->otherProject));
+        });
+
+        it('shows the dashboard for an organization with no remembered project', function () {
+            $this->actingAs($this->user)
+                ->withCookie(LastViewedProjects::COOKIE, json_encode([$this->org->id => $this->project->id]))
+                ->get(route('dashboard', ['org' => $this->otherOrg->id]))
+                ->assertOk()
+                ->assertInertia(fn ($page) => $page->component('Dashboard/Index'));
+        });
+
+        it('ignores a remembered project that was moved to another organization', function () {
+            $this->actingAs($this->user)
+                ->withCookie(LastViewedProjects::COOKIE, json_encode([$this->org->id => $this->otherProject->id]))
+                ->get(route('dashboard', ['org' => $this->org->id]))
+                ->assertOk();
+        });
+
+        it('ignores a malformed cookie', function () {
+            $this->actingAs($this->user)
+                ->withCookie(LastViewedProjects::COOKIE, 'not json')
+                ->get(route('dashboard', ['org' => $this->org->id]))
+                ->assertOk();
+        });
     });
 });

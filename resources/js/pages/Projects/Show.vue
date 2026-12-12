@@ -393,9 +393,10 @@ const handleTransition = (
 // recordingsData is an optional prop backed by a live call to the meeting provider's API
 // (see ProjectController::show()): it is never sent with a page load, only when asked for.
 // updateTab() below includes it when landing on Recordings, refreshRecordings() fetches it
-// on demand, and opening the page already on the Recordings tab (a ?tab=recordings link, or
-// the remembered tab after switching projects) fetches it on mount. isRefreshingRecordings
-// drives the "Checking…" state for all three, and clears once recordingsData arrives.
+// on demand (bypassing the server's cache), and opening the page already on the Recordings
+// tab (a ?tab=recordings link, or the remembered tab after switching projects) fetches it on
+// mount. isRefreshingRecordings drives the "Checking…" state for all three, and clears once
+// recordingsData arrives.
 const isRefreshingRecordings = ref(
     activeTab.value === 'recordings' && props.recordingsData === undefined,
 );
@@ -412,7 +413,7 @@ onMounted(() => {
         activeTab.value === 'recordings' &&
         props.recordingsData === undefined
     ) {
-        refreshRecordings();
+        loadRecordings(false);
     }
 });
 
@@ -598,15 +599,20 @@ const openDocumentImport = () => {
     importDocumentOptionsRef.value?.openImportModal();
 };
 
-const refreshRecordings = () => {
+// fresh skips the server's cached copy of the provider's list (the "Check for New
+// Recordings" button); opening the page on the Recordings tab is happy with the cached one.
+const loadRecordings = (fresh: boolean) => {
     isRefreshingRecordings.value = true;
     router.reload({
         only: ['recordingsData'],
+        headers: fresh ? { 'X-Refresh-Recordings': '1' } : {},
         onFinish: () => {
             isRefreshingRecordings.value = false;
         },
     });
 };
+
+const refreshRecordings = () => loadRecordings(true);
 
 const generateDeliverables = () => {
     if (!props.currentProject) return;

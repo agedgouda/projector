@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Services\MeetingTranscriptService;
 use App\Services\MembershipGuard;
 use App\Services\Reports\CalendarExportBuilder;
+use App\Support\LastViewedProjects;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\JsonResponse;
@@ -167,7 +168,7 @@ class ProjectController extends Controller
         // The board above keeps its tasks' text; the page's own document list doesn't need any.
         $project->documents->each(fn (Document $document) => $document->makeHidden('content'));
 
-        cookie()->queue(cookie()->forever('last_project_id', $project->id));
+        LastViewedProjects::remember($request, (string) $organization->id, (string) $project->id);
         cookie()->queue(cookie()->forever('last_active_tab', $tab));
         cookie()->queue(cookie()->forever('last_org_id', (string) $organization->id));
 
@@ -199,8 +200,10 @@ class ProjectController extends Controller
             /**
              * Optional rather than deferred: it calls the meeting provider's API, so it is only
              * fetched when the Recordings tab asks for it, not after every project page load.
+             * The provider's list is cached (see MeetingTranscriptService::listRecordings());
+             * the "Check for New Recordings" button sends X-Refresh-Recordings to skip that.
              */
-            'recordingsData' => Inertia::optional(function () use ($project, $service, $organization, $canManageTranscripts) {
+            'recordingsData' => Inertia::optional(function () use ($project, $service, $organization, $canManageTranscripts, $request) {
                 $importedIds = $project->documents()
                     ->whereNotNull('metadata->recording_id')
                     ->get(['metadata'])
@@ -223,7 +226,11 @@ class ProjectController extends Controller
 
                 if ($organization->meeting_provider) {
                     try {
-                        $all = $service->listRecordings($organization, now()->subDays(30));
+                        $all = $service->listRecordings(
+                            $organization,
+                            now()->subDays(30),
+                            fresh: $request->hasHeader('X-Refresh-Recordings'),
+                        );
                         $recordings = array_values(array_filter(
                             $all,
                             fn ($r) => ! $dismissedIds->contains($r['id'])

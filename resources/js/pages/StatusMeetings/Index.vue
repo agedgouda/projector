@@ -47,6 +47,18 @@ const breadcrumbs: BreadcrumbItem[] = [
 ];
 
 const activeTab = ref<'documentation' | 'recordings'>('documentation');
+
+// recordingsData is an optional prop backed by a live call to the meeting provider's API
+// (see OrgDocumentController), so it is only fetched the first time the Recordings tab opens.
+watch(activeTab, (tab) => {
+    if (
+        tab === 'recordings' &&
+        props.meetingProvider &&
+        props.recordingsData === undefined
+    ) {
+        router.reload({ only: ['recordingsData'] });
+    }
+});
 const expandedIds = ref<Set<string>>(new Set());
 const processingIds = ref<Set<string>>(new Set());
 

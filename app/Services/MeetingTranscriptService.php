@@ -9,9 +9,15 @@ use App\Services\Meeting\Drivers\GoogleMeetMeetingDriver;
 use App\Services\Meeting\Drivers\SlackMeetingDriver;
 use App\Services\Meeting\Drivers\TeamsMeetingDriver;
 use App\Services\Meeting\Drivers\ZoomMeetingDriver;
+use Illuminate\Support\Facades\Cache;
 
 class MeetingTranscriptService
 {
+    /**
+     * How long a provider's recordings list is reused before the provider is asked again.
+     */
+    public const RECORDINGS_CACHE_SECONDS = 300;
+
     /**
      * Resolve the correct driver for the organization's meeting provider.
      */
@@ -31,15 +37,26 @@ class MeetingTranscriptService
     }
 
     /**
-     * List recordings available for import.
+     * List recordings available for import. The provider's answer is cached per organization,
+     * provider and day for RECORDINGS_CACHE_SECONDS, since asking the provider takes seconds;
+     * pass $fresh to skip the cache and ask the provider again. Failures are not cached.
      *
      * @return array<int, array{id: string, title: string, started_at: string, duration_minutes: int, has_transcript?: bool}>
      */
-    public function listRecordings(Organization $organization, \DateTimeInterface $since): array
+    public function listRecordings(Organization $organization, \DateTimeInterface $since, bool $fresh = false): array
     {
-        $config = $organization->meeting_config ?? [];
+        $cacheKey = "meeting_recordings:{$organization->id}:{$organization->meeting_provider}:{$since->format('Y-m-d')}";
 
-        return $this->driver($organization)->listRecordings($config, $since);
+        if ($fresh) {
+            Cache::forget($cacheKey);
+        }
+
+        /** @var array<int, array{id: string, title: string, started_at: string, duration_minutes: int, has_transcript?: bool}> */
+        return Cache::remember(
+            $cacheKey,
+            self::RECORDINGS_CACHE_SECONDS,
+            fn (): array => $this->driver($organization)->listRecordings($organization->meeting_config ?? [], $since),
+        );
     }
 
     /**

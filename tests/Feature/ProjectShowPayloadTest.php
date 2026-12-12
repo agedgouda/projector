@@ -189,3 +189,26 @@ it('loads recordings only when the recordings tab asks for them', function () {
             )
         );
 });
+
+it('asks for a fresh recordings list only when the refresh header is sent', function () {
+    $this->org->forceFill(['meeting_provider' => 'google_meet'])->save();
+    $service = Mockery::mock(MeetingTranscriptService::class);
+    $service->shouldReceive('listRecordings')->once()->withArgs(fn ($org, $since, $fresh = false) => $fresh === false)->andReturn([]);
+    $service->shouldReceive('listRecordings')->once()->withArgs(fn ($org, $since, $fresh = false) => $fresh === true)->andReturn([]);
+    app()->instance(MeetingTranscriptService::class, $service);
+
+    $this->actingAs($this->user)
+        ->get(route('projects.show', $this->project))
+        ->assertInertia(fn ($page) => $page->reloadOnly('recordingsData', fn ($reload) => $reload->has('recordingsData')));
+
+    $version = $this->get(route('projects.show', $this->project))->viewData('page')['version'];
+    $this->withHeaders([
+        'X-Inertia' => 'true',
+        'X-Inertia-Version' => $version,
+        'X-Inertia-Partial-Component' => 'Projects/Show',
+        'X-Inertia-Partial-Data' => 'recordingsData',
+        'X-Refresh-Recordings' => '1',
+    ])->get(route('projects.show', $this->project))
+        ->assertOk()
+        ->assertJsonPath('props.recordingsData.recordings', []);
+});

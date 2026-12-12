@@ -92,7 +92,11 @@ class OrgDocumentController extends Controller
             'googlePickerConfigured' => $googleExportService->pickerConfigured(),
             'googleApiKey' => config('services.google.api_key'),
             'googleAppId' => config('services.google.app_id'),
-            'recordingsData' => Inertia::defer(function () use ($organization, $service) {
+            /**
+             * Optional rather than deferred: it calls the meeting provider's API, so it is only
+             * fetched when the Recordings tab asks for it, not after every page load.
+             */
+            'recordingsData' => Inertia::optional(function () use ($organization, $service) {
                 $importedIds = OrgDocument::where('organization_id', $organization->id)
                     ->whereNotNull('metadata->recording_id')
                     ->get(['metadata'])
@@ -122,7 +126,7 @@ class OrgDocumentController extends Controller
                     'importedIds' => $importedIds,
                     'providerError' => $providerError,
                 ];
-            })->once(),
+            }),
         ]);
     }
 
@@ -224,7 +228,11 @@ class OrgDocumentController extends Controller
             'item' => $orgDocument->load(['creator', 'editor']),
             'canManage' => $user->can('update', $orgDocument),
             'meetingProvider' => $organization->meeting_provider,
-            'recordingsData' => Inertia::defer(function () use ($organization, $service) {
+            /**
+             * Optional rather than deferred: it calls the meeting provider's API, so it is only
+             * fetched when the Recordings tab asks for it, not after every page load.
+             */
+            'recordingsData' => Inertia::optional(function () use ($organization, $service) {
                 $importedIds = OrgDocument::where('organization_id', $organization->id)
                     ->whereNotNull('metadata->recording_id')
                     ->get(['metadata'])
@@ -248,7 +256,7 @@ class OrgDocumentController extends Controller
                     'importedIds' => $importedIds,
                     'providerError' => $providerError,
                 ];
-            })->once(),
+            }),
         ]);
     }
 

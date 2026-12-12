@@ -6,6 +6,7 @@ use App\Models\Document;
 use App\Models\Organization;
 use App\Models\Project;
 use App\Models\User;
+use App\Support\LastViewedProjects;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -64,21 +65,21 @@ class DashboardController extends Controller
     }
 
     /**
-     * Sends the user back to the project page they last viewed (the tab is restored by
-     * ProjectController::show() from its own last_active_tab cookie), as long as that project
-     * is still active, visible to them, and belongs to the organization the dashboard resolves to.
+     * Sends the user back to the project page they last viewed in the organization the dashboard
+     * resolves to (see LastViewedProjects; the tab is restored by ProjectController::show() from
+     * its own last_active_tab cookie), as long as that project is still active and visible to them.
      */
     private function redirectToLastProject(Request $request, User $user): ?RedirectResponse
     {
-        $lastProjectId = $request->cookie('last_project_id');
-
-        if (! is_string($lastProjectId) || $lastProjectId === '') {
-            return null;
-        }
-
         $orgId = $this->resolveOrganizationId($request, $user, $this->isSuperAdmin($user));
 
         if (! is_string($orgId)) {
+            return null;
+        }
+
+        $lastProjectId = LastViewedProjects::forOrganization($request, $orgId);
+
+        if ($lastProjectId === null) {
             return null;
         }
 

@@ -35,7 +35,7 @@ const props = defineProps<{
     item: OrgDocument;
     canManage: boolean;
     meetingProvider: string | null;
-    recordingsData: RecordingsData;
+    recordingsData?: RecordingsData;
 }>();
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -44,6 +44,18 @@ const breadcrumbs: BreadcrumbItem[] = [
 ];
 
 const activeTab = ref<'documentation' | 'recordings'>('documentation');
+
+// recordingsData is an optional prop backed by a live call to the meeting provider's API
+// (see OrgDocumentController), so it is only fetched the first time the Recordings tab opens.
+watch(activeTab, (tab) => {
+    if (
+        tab === 'recordings' &&
+        props.meetingProvider &&
+        props.recordingsData === undefined
+    ) {
+        router.reload({ only: ['recordingsData'] });
+    }
+});
 const isEditing = ref(false);
 const isDeleteModalOpen = ref(false);
 const isDeleting = ref(false);
@@ -316,10 +328,10 @@ const sanitize = (html: string) => DOMPurify.sanitize(html);
                     <AvailableOrgRecordings
                         :organization-id="organization.id"
                         :org-document-id="item.id"
-                        :recordings="recordingsData.recordings"
-                        :imported-ids="recordingsData.importedIds"
+                        :recordings="recordingsData!.recordings"
+                        :imported-ids="recordingsData!.importedIds"
                         :can-manage="canManage"
-                        :provider-error="recordingsData.providerError"
+                        :provider-error="recordingsData!.providerError"
                     />
                 </Deferred>
             </div>
