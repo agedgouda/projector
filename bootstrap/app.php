@@ -35,7 +35,9 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->trustProxies(at: '*');
-        $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
+        // last_active_tab is written by the browser when switching project tabs (no server
+        // request), so it can't be encrypted; the server only accepts known tab names from it.
+        $middleware->encryptCookies(except: ['appearance', 'sidebar_state', 'last_active_tab']);
         // Unauthenticated hits on the mobile page tree land on the mobile app's own login
         // screen, not the desktop one — everything else keeps the normal behavior.
         $middleware->redirectGuestsTo(fn ($request) => $request->is('app', 'app/*')

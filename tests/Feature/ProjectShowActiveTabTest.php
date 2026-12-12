@@ -34,7 +34,7 @@ it('opens the requested tab', function (string $tab) {
         ->get(route('projects.show', $this->project).'?tab='.$tab)
         ->assertOk()
         ->assertInertia(fn ($page) => $page->where('activeTab', $tab))
-        ->assertCookie('last_active_tab', $tab);
+        ->assertPlainCookie('last_active_tab', $tab);
 })->with(['tasks', 'reports', 'calendar', 'hierarchy', 'recordings']);
 
 it('falls back to tasks for an unknown tab and does not remember it', function () {
@@ -42,26 +42,34 @@ it('falls back to tasks for an unknown tab and does not remember it', function (
         ->get(route('projects.show', $this->project).'?tab=documentation')
         ->assertOk()
         ->assertInertia(fn ($page) => $page->where('activeTab', 'tasks'))
-        ->assertCookie('last_active_tab', 'tasks');
+        ->assertPlainCookie('last_active_tab', 'tasks');
 });
 
 it('reopens the remembered tab when none is requested', function () {
     $this->actingAs($this->user)
-        ->withCookie('last_active_tab', 'calendar')
+        ->withUnencryptedCookie('last_active_tab', 'calendar')
         ->get(route('projects.show', $this->project))
         ->assertInertia(fn ($page) => $page->where('activeTab', 'calendar'));
 });
 
 it('ignores an unknown remembered tab', function () {
     $this->actingAs($this->user)
-        ->withCookie('last_active_tab', 'documentation')
+        ->withUnencryptedCookie('last_active_tab', 'documentation')
         ->get(route('projects.show', $this->project))
         ->assertInertia(fn ($page) => $page->where('activeTab', 'tasks'));
 });
 
 it('uses the remembered tab when the requested one is unknown', function () {
     $this->actingAs($this->user)
-        ->withCookie('last_active_tab', 'reports')
+        ->withUnencryptedCookie('last_active_tab', 'reports')
         ->get(route('projects.show', $this->project).'?tab=bogus')
         ->assertInertia(fn ($page) => $page->where('activeTab', 'reports'));
+});
+
+it('reads the tab the browser remembered when switching tabs without a server request', function () {
+    $this->actingAs($this->user)
+        ->withUnencryptedCookie('last_active_tab', 'reports')
+        ->get(route('projects.show', $this->project))
+        ->assertInertia(fn ($page) => $page->where('activeTab', 'reports'))
+        ->assertPlainCookie('last_active_tab', 'reports');
 });

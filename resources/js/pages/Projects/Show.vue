@@ -421,37 +421,32 @@ const switchProject = (projectId: number | string) => {
     router.get('/projects/' + projectId);
 };
 
+// Switching tabs is client-side only: every tab is drawn from data the page already has, so
+// re-fetching the whole project (switcher list, every document, the board) just to show another
+// tab cost a full server round trip each time. The URL's ?tab= and the last_active_tab cookie
+// are updated so a refresh or the next project visit opens the same tab. Only the two tabs
+// whose data is fetched separately ask the server for anything: Calendar refreshes
+// calendarItems, Recordings loads recordingsData (served from the server's cache).
 const updateTab = (tab: string) => {
     activeTab.value = tab;
     setPersistentCookie('last_active_tab', tab);
 
-    const isRecordingsTab = tab === 'recordings';
-    if (isRecordingsTab) isRefreshingRecordings.value = true;
+    const url = new URL(window.location.href);
+    url.searchParams.set('tab', tab);
+    url.searchParams.delete('project');
 
-    // calendarItems is deferred too: left out here it would come back empty after every tab
-    // switch and remount the calendar (losing the month shown), so it's kept as-is and only
-    // refreshed when landing on the Calendar tab itself.
-    const excludedProps = [
-        ...(isRecordingsTab ? [] : ['recordingsData']),
-        ...(tab === 'calendar' ? [] : ['calendarItems']),
-    ];
+    router.replace({
+        url: url.pathname + url.search,
+        props: (currentProps) => ({ ...currentProps, activeTab: tab }),
+        preserveState: true,
+        preserveScroll: true,
+    });
 
-    router.get(
-        window.location.pathname,
-        {
-            project: props.currentProject?.id,
-            tab: tab,
-        },
-        {
-            preserveState: true,
-            preserveScroll: true,
-            replace: true,
-            except: excludedProps,
-            onFinish: () => {
-                isRefreshingRecordings.value = false;
-            },
-        },
-    );
+    if (tab === 'calendar') {
+        router.reload({ only: ['calendarItems'] });
+    } else if (tab === 'recordings') {
+        loadRecordings(false);
+    }
 };
 
 // --- TASKS TAB: BOARD / LIST ---
