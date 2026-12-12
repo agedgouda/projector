@@ -20,9 +20,9 @@ use App\Models\User;
 use App\Services\Dropbox\DropboxApiClient;
 use App\Services\MembershipGuard;
 use App\Services\Slack\SlackChannelService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Gate;
@@ -35,7 +35,7 @@ class OrganizationController extends Controller
     /**
      * Display a listing of the resource.
      */
-    public function index(Request $request)
+    public function index(Request $request): Response
     {
         /** @var User $user */
         $user = $request->user();
@@ -119,7 +119,7 @@ class OrganizationController extends Controller
                 // have in hand rather than a wasteful `projects.client` eager load. Currently
                 // unused by the UI (see ProjectFolio.vue), kept for parity with the data shape
                 // tested in ClientProjectListDataTest.php.
-                'projects' => $c->projects->map(fn ($p) => array_merge($p->toArray(), [
+                'projects' => $c->projects->map(fn (Project $p) => array_merge($p->toArray(), [
                     'logo_url' => $p->logo_url,
                     'client' => ['company_name' => $c->company_name],
                 ]))->all(),
@@ -137,20 +137,20 @@ class OrganizationController extends Controller
             ->get();
 
         $usageTotals = [
-            'documents_processed' => (int) $usageByProject->sum('documents_processed'),
-            'audio_seconds' => (int) $usageByProject->sum('audio_seconds'),
-            'cost_usd' => (float) $usageByProject->sum('cost_usd'),
+            'documents_processed' => $this->toInt($usageByProject->sum('documents_processed')),
+            'audio_seconds' => $this->toInt($usageByProject->sum('audio_seconds')),
+            'cost_usd' => $this->toFloat($usageByProject->sum('cost_usd')),
         ];
 
         $usageByClient = $usageByProject->groupBy('client_id')->map(fn ($rows) => [
-            'documents_processed' => (int) $rows->sum('documents_processed'),
-            'audio_seconds' => (int) $rows->sum('audio_seconds'),
-            'cost_usd' => (float) $rows->sum('cost_usd'),
+            'documents_processed' => $this->toInt($rows->sum('documents_processed')),
+            'audio_seconds' => $this->toInt($rows->sum('audio_seconds')),
+            'cost_usd' => $this->toFloat($rows->sum('cost_usd')),
             'projects' => $rows->map(fn ($row) => [
                 'project_id' => $row->project_id,
-                'documents_processed' => (int) $row->documents_processed,
-                'audio_seconds' => (int) $row->audio_seconds,
-                'cost_usd' => (float) $row->cost_usd,
+                'documents_processed' => $this->toInt($row->documents_processed),
+                'audio_seconds' => $this->toInt($row->audio_seconds),
+                'cost_usd' => $this->toFloat($row->cost_usd),
             ])->values(),
         ]);
 
@@ -213,7 +213,7 @@ class OrganizationController extends Controller
      * channel list — with the org's existing bindings still shown — rather than a 500 on the
      * whole organization dashboard.
      *
-     * @return array{0: Collection, 1: Collection}
+     * @return array{0: Collection<int, array{id: string, channel_id: string, channel_name: string, project: array{id: string, name: string}}>, 1: Collection<array-key, mixed>}
      */
     private function slackChannelData(?SlackWorkspace $workspace, User $user, Organization $organization): array
     {
@@ -251,7 +251,7 @@ class OrganizationController extends Controller
      * an empty folder list — with the org's existing bindings still shown — rather than a 500 on
      * the whole organization dashboard, mirroring slackChannelData() exactly.
      *
-     * @return array{0: Collection, 1: Collection}
+     * @return array{0: Collection<int, array{id: string, folder_id: string, folder_path: string, project: array{id: string, name: string}}>, 1: Collection<array-key, mixed>}
      */
     private function dropboxFolderData(?DropboxWorkspace $workspace, Organization $organization): array
     {
@@ -354,7 +354,7 @@ class OrganizationController extends Controller
     /**
      * Show the form for creating a new resource.
      */
-    public function create()
+    public function create(): Response
     {
         // Typically handled via a modal, but if needed:
         return Inertia::render('Organizations/Create');
@@ -363,7 +363,7 @@ class OrganizationController extends Controller
     /**
      * Store a newly created resource in storage.
      */
-    public function store(OrganizationRequest $request)
+    public function store(OrganizationRequest $request): RedirectResponse
     {
         $request->validate([
             'logo' => ['nullable', 'image', 'mimes:jpeg,png,webp,gif', 'max:5120'],
@@ -384,13 +384,13 @@ class OrganizationController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(Organization $organization)
+    public function show(Organization $organization): RedirectResponse
     {
         // Redirect to index with the org parameter to keep logic centralized
         return redirect()->route('organizations.index', ['org' => $organization->id]);
     }
 
-    public function edit(Organization $organization)
+    public function edit(Organization $organization): Response
     {
         Gate::authorize('update', $organization);
 
@@ -414,7 +414,7 @@ class OrganizationController extends Controller
     /**
      * Update the specified resource in storage.
      */
-    public function update(OrganizationRequest $request, Organization $organization)
+    public function update(OrganizationRequest $request, Organization $organization): RedirectResponse
     {
         // 1. Only fill the flat, basic attributes first
         // We exclude the config arrays from the initial fill to let the model method handle them
@@ -427,23 +427,23 @@ class OrganizationController extends Controller
         if ($request->has('llm_driver')) {
             $organization->fillConfiguration(
                 'llm',
-                $request->input('llm_driver'),
-                $request->input('llm_config', [])
+                $this->validatedString($request, 'llm_driver'),
+                $this->validatedArray($request, 'llm_config')
             );
         }
 
         if ($request->has('vector_driver')) {
             $organization->fillConfiguration(
                 'vector',
-                $request->input('vector_driver'),
-                $request->input('vector_config', [])
+                $this->validatedString($request, 'vector_driver'),
+                $this->validatedArray($request, 'vector_config')
             );
         }
 
         if ($request->has('meeting_provider')) {
             $organization->fillMeetingConfiguration(
-                $request->input('meeting_provider'),
-                $request->input('meeting_config', [])
+                $this->validatedString($request, 'meeting_provider'),
+                $this->validatedArray($request, 'meeting_config')
             );
         }
 
@@ -454,9 +454,48 @@ class OrganizationController extends Controller
     }
 
     /**
+     * An aggregate from the usage query: Postgres returns SUM() as a numeric string, or null
+     * when there were no rows.
+     */
+    private function toInt(mixed $value): int
+    {
+        return is_numeric($value) ? (int) $value : 0;
+    }
+
+    /**
+     * @see toInt()
+     */
+    private function toFloat(mixed $value): float
+    {
+        return is_numeric($value) ? (float) $value : 0.0;
+    }
+
+    /**
+     * A validated driver/provider name, or null when it was cleared.
+     */
+    private function validatedString(OrganizationRequest $request, string $key): ?string
+    {
+        $value = $request->validated($key);
+
+        return is_string($value) && $value !== '' ? $value : null;
+    }
+
+    /**
+     * A validated config section's fields, or none when it wasn't sent.
+     *
+     * @return array<string, mixed>
+     */
+    private function validatedArray(OrganizationRequest $request, string $key): array
+    {
+        $value = $request->validated($key);
+
+        return is_array($value) ? $value : [];
+    }
+
+    /**
      * Add a user to the specified organization. Super-admins only.
      */
-    public function addUser(Request $request, Organization $organization): RedirectResponse
+    public function addUser(Request $request, Organization $organization): RedirectResponse|JsonResponse
     {
         Gate::authorize('manageUsers', $organization);
 
@@ -487,7 +526,7 @@ class OrganizationController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(Organization $organization)
+    public function destroy(Organization $organization): RedirectResponse
     {
         // Set context to ensure proper policy evaluation
         setPermissionsTeamId($organization->id);
@@ -506,11 +545,7 @@ class OrganizationController extends Controller
             ->get()
             ->map(function (Organization $org) {
                 $projectCount = Project::whereHas('client', fn ($q) => $q->where('organization_id', $org->id))->count();
-                $aiUsageThisMonth = AiUsageLog::where('organization_id', $org->id)
-                    ->where('type', 'llm')
-                    ->whereYear('created_at', Carbon::now()->year)
-                    ->whereMonth('created_at', Carbon::now()->month)
-                    ->count();
+                $aiUsageThisMonth = $org->currentMonthAiUsage();
 
                 $limits = $org->tierLimits();
 
@@ -525,7 +560,7 @@ class OrganizationController extends Controller
                     'projects_count' => $projectCount,
                     'ai_docs_this_month' => $aiUsageThisMonth,
                     'ai_docs_limit' => $limits['ai_docs_per_month'],
-                    'created_at' => $org->created_at->format('m/d/Y'),
+                    'created_at' => $org->created_at?->format('m/d/Y'),
                 ];
             });
 

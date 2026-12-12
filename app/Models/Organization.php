@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Database\Factories\OrganizationFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -10,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
@@ -25,6 +27,7 @@ use Spatie\MediaLibrary\InteractsWithMedia;
  */
 class Organization extends Model implements HasMedia
 {
+    /** @use HasFactory<OrganizationFactory> */
     use HasFactory, HasUuids, InteractsWithMedia;
 
     /**
@@ -121,6 +124,9 @@ class Organization extends Model implements HasMedia
      * Centralized logic to update LLM/Vector configurations.
      * This handles merging existing keys if the new ones are empty.
      */
+    /**
+     * @param  array<string, mixed>  $input
+     */
     public function fillConfiguration(string $type, ?string $driver, array $input): void
     {
         $driverField = "{$type}_driver";
@@ -149,6 +155,9 @@ class Organization extends Model implements HasMedia
 
     /**
      * Scope to filter organizations based on user role.
+     *
+     * @param  Builder<Organization>  $query
+     * @return Builder<Organization>
      */
     public function scopeAccessibleBy(Builder $query, User $user): Builder
     {
@@ -255,6 +264,9 @@ class Organization extends Model implements HasMedia
 
     /* --- UI Helpers --- */
 
+    /**
+     * @return array{model: mixed, host: mixed, has_key: bool}
+     */
     public function llmConfigForForm(): array
     {
         $config = $this->llm_config ?? [];
@@ -266,6 +278,9 @@ class Organization extends Model implements HasMedia
         ];
     }
 
+    /**
+     * @return array{model: mixed, host: mixed, has_key: bool}
+     */
     public function vectorConfigForForm(): array
     {
         $config = $this->vector_config ?? [];
@@ -277,6 +292,9 @@ class Organization extends Model implements HasMedia
         ];
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function meetingConfigForForm(): array
     {
         $config = $this->meeting_config ?? [];
@@ -296,6 +314,9 @@ class Organization extends Model implements HasMedia
         ];
     }
 
+    /**
+     * @param  array<string, mixed>  $input
+     */
     public function fillMeetingConfiguration(?string $provider, array $input): void
     {
         if (! $provider) {
@@ -327,6 +348,28 @@ class Organization extends Model implements HasMedia
 
     /* --- Membership --- */
 
+    /**
+     * Cache key for this organization's usage counts (see HandleInertiaRequests::membershipFor()).
+     */
+    public static function usageCacheKey(string $organizationId): string
+    {
+        return "org_usage:{$organizationId}";
+    }
+
+    /**
+     * Drops the cached usage counts after a project, client or AI usage entry is added or
+     * removed, so the sidebar's counts and limit prompts update on the next page.
+     */
+    public static function forgetUsage(?string $organizationId): void
+    {
+        if ($organizationId !== null) {
+            Cache::forget(self::usageCacheKey($organizationId));
+        }
+    }
+
+    /**
+     * @return array{users: int|null, clients: int|null, projects: int|null, ai_docs_per_month: int|null, transcription_hours_per_user: int|null}
+     */
     public function tierLimits(): array
     {
         return self::TIER_LIMITS[$this->membership_tier] ?? self::TIER_LIMITS[self::TIER_FREE];
@@ -346,8 +389,7 @@ class Organization extends Model implements HasMedia
     {
         return AiUsageLog::where('organization_id', $this->id)
             ->where('type', 'llm')
-            ->whereYear('created_at', Carbon::now()->year)
-            ->whereMonth('created_at', Carbon::now()->month)
+            ->whereBetween('created_at', [Carbon::now()->startOfMonth(), Carbon::now()->endOfMonth()])
             ->count();
     }
 
@@ -355,8 +397,7 @@ class Organization extends Model implements HasMedia
     {
         return (int) AiUsageLog::where('organization_id', $this->id)
             ->where('type', 'transcription')
-            ->whereYear('created_at', Carbon::now()->year)
-            ->whereMonth('created_at', Carbon::now()->month)
+            ->whereBetween('created_at', [Carbon::now()->startOfMonth(), Carbon::now()->endOfMonth()])
             ->sum('audio_seconds');
     }
 
@@ -472,11 +513,11 @@ class Organization extends Model implements HasMedia
     /* --- Relationships --- */
 
     /**
-     * @return BelongsToMany<User, $this>
+     * @return BelongsToMany<User, $this, OrganizationUser>
      */
     public function users(): BelongsToMany
     {
-        return $this->belongsToMany(User::class)->withPivot('role')->withTimestamps();
+        return $this->belongsToMany(User::class)->using(OrganizationUser::class)->withPivot('role')->withTimestamps();
     }
 
     /**
@@ -490,6 +531,9 @@ class Organization extends Model implements HasMedia
         return $this->belongsToMany(AiTemplate::class, 'organization_disabled_ai_templates')->withTimestamps();
     }
 
+    /**
+     * @return HasMany<Client, $this>
+     */
     public function clients(): HasMany
     {
         return $this->hasMany(Client::class);
@@ -523,6 +567,9 @@ class Organization extends Model implements HasMedia
         return $this->hasMany(OrgDocument::class);
     }
 
+    /**
+     * @return HasMany<DismissedOrgRecording, $this>
+     */
     public function dismissedRecordings(): HasMany
     {
         return $this->hasMany(DismissedOrgRecording::class, 'organization_id');

@@ -83,7 +83,7 @@ class User extends Authenticatable
         return $this->demo_expires_at !== null;
     }
 
-    public function getNameAttribute()
+    public function getNameAttribute(): string
     {
         return trim("{$this->first_name} {$this->last_name}");
     }
@@ -98,16 +98,25 @@ class User extends Authenticatable
         return $this->timezone ?? 'UTC';
     }
 
+    /**
+     * @return BelongsToMany<Client, $this>
+     */
     public function clients(): BelongsToMany
     {
         return $this->belongsToMany(Client::class)->withTimestamps();
     }
 
+    /**
+     * @return HasMany<Document, $this>
+     */
     public function tasks(): HasMany
     {
         return $this->hasMany(Document::class, 'assignee_id');
     }
 
+    /**
+     * @return HasOne<GoogleOauthToken, $this>
+     */
     public function googleOauthToken(): HasOne
     {
         return $this->hasOne(GoogleOauthToken::class);
@@ -126,6 +135,9 @@ class User extends Authenticatable
         return null;
     }
 
+    /**
+     * @return BelongsToMany<Organization, $this, OrganizationUser>
+     */
     public function organizations(): BelongsToMany
     {
         return $this->belongsToMany(Organization::class)
@@ -181,13 +193,21 @@ class User extends Authenticatable
         return $pivot?->role;
     }
 
-    /** @phpstan-ignore method.childReturnType */
+    /**
+     * @param  array<int|string, User>  $models
+     *
+     * @phpstan-ignore method.childReturnType
+     */
     public function newCollection(array $models = []): UserCollection
     {
         return new UserCollection($models);
     }
 
-    public function scopeInOrganization($query, $organizationId)
+    /**
+     * @param  Builder<User>  $query
+     * @return Builder<User>
+     */
+    public function scopeInOrganization(Builder $query, string $organizationId): Builder
     {
         return $query->whereHas('organizations', function ($q) use ($organizationId) {
             $q->where('organizations.id', $organizationId);
@@ -196,15 +216,21 @@ class User extends Authenticatable
 
     /**
      * Get the current active organization for the user.
+     *
+     * @return BelongsToMany<Organization, $this>
      */
-    public function activeOrganization()
+    public function activeOrganization(): BelongsToMany
     {
         // This allows us to eager load the specific organization we care about
         return $this->belongsToMany(Organization::class)
             ->where('organizations.id', getPermissionsTeamId());
     }
 
-    public function scopeAddableToOrganization($query, Organization $organization)
+    /**
+     * @param  Builder<User>  $query
+     * @return Builder<User>
+     */
+    public function scopeAddableToOrganization(Builder $query, Organization $organization): Builder
     {
         // We filter out super-admins and existing members of the current org
         return $query->whereDoesntHave('roles', fn ($q) => $q->where('name', 'super-admin'))

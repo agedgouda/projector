@@ -13,6 +13,15 @@ class AiUsageLog extends Model
 {
     use HasUuids;
 
+    /**
+     * Keeps the organization's cached usage counts current (see Organization::forgetUsage()).
+     */
+    protected static function booted(): void
+    {
+        static::created(fn (AiUsageLog $log) => Organization::forgetUsage($log->organization_id));
+        static::deleted(fn (AiUsageLog $log) => Organization::forgetUsage($log->organization_id));
+    }
+
     public $timestamps = false;
 
     protected $fillable = [
@@ -41,16 +50,25 @@ class AiUsageLog extends Model
         ];
     }
 
+    /**
+     * @return BelongsTo<Organization, $this>
+     */
     public function organization(): BelongsTo
     {
         return $this->belongsTo(Organization::class);
     }
 
+    /**
+     * @return BelongsTo<Client, $this>
+     */
     public function client(): BelongsTo
     {
         return $this->belongsTo(Client::class);
     }
 
+    /**
+     * @return BelongsTo<Project, $this>
+     */
     public function project(): BelongsTo
     {
         return $this->belongsTo(Project::class);

@@ -2,11 +2,13 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Client;
 use App\Models\Organization;
 use App\Models\PendingImport;
 use App\Models\Project;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Str;
 use Inertia\Middleware;
@@ -17,6 +19,11 @@ class HandleInertiaRequests extends Middleware
      * The root template that's loaded on the first page visit.
      */
     protected $rootView = 'app';
+
+    /**
+     * How long the active organization's usage counts are reused (see membershipFor()).
+     */
+    public const MEMBERSHIP_CACHE_SECONDS = 60;
 
     /**
      * Determines the current asset version.
@@ -77,17 +84,18 @@ class HandleInertiaRequests extends Middleware
                 }
             }
 
-            // This loads on every request, so it stays cheap: eager-loading media is one extra
-            // query total (not per-org), keeping the org switcher's logos affordable even
-            // though this is leaner than the fuller org list the Organizations page fetches.
-            $organizations = Organization::accessibleBy($user)->orderBy('name')->with('media')->get(['id', 'name'])
+            // The props below are closures so Inertia skips them on partial reloads that don't
+            // ask for them (deferred props, tab refreshes); they still load on every full visit.
+            // Eager-loading media is one extra query total (not per-org), keeping the org
+            // switcher's logos affordable.
+            $organizations = fn (): array => Organization::accessibleBy($user)->orderBy('name')->with('media')->get(['id', 'name'])
                 ->map(fn (Organization $org) => ['id' => $org->id, 'name' => $org->name, 'logo_url' => $org->logo_url])
                 ->toArray();
 
             // Spans every org the user belongs to (not scoped to $activeOrgId) — starring is
             // meant to jump straight to a project regardless of which org is currently active,
             // so this list (and the sidebar it feeds) must not disappear when switching orgs.
-            $favoriteProjects = $user->favoriteProjects()
+            $favoriteProjects = fn (): array => $user->favoriteProjects()
                 ->orderBy('name')
                 ->with(['media', 'parent.media'])
                 ->get()
@@ -103,45 +111,10 @@ class HandleInertiaRequests extends Middleware
         $impersonator = is_int($impersonatorId) ? User::find($impersonatorId) : null;
 
         $activeOrgId = getPermissionsTeamId();
-        $orgMembership = null;
 
-        if ($user && $activeOrgId) {
-            $org = Organization::find($activeOrgId);
-            if ($org) {
-                $limits = $org->tierLimits();
-                $aiUsage = $org->currentMonthAiUsage();
-                $userCount = $org->currentUserCount();
-                $clientCount = $org->currentClientCount();
-                $projectCount = $org->currentProjectCount();
-                $transcriptionLimitMessage = $org->transcriptionLimitMessage();
-
-                $orgMembership = [
-                    'tier' => $org->membership_tier,
-                    'tier_label' => $org->tierLabel(),
-                    'uses_external_due_dates' => $org->uses_external_due_dates,
-                    'uses_task_start_dates' => $org->uses_task_start_dates,
-                    'limits' => $limits,
-                    'usage' => [
-                        'users' => $userCount,
-                        'clients' => $clientCount,
-                        'projects' => $projectCount,
-                        'ai_docs_this_month' => $aiUsage,
-                        'transcription_seconds_this_month' => $org->currentMonthTranscriptionSeconds(),
-                        'transcription_seconds_limit' => $org->transcriptionSecondsLimit($userCount),
-                    ],
-                    'at_limit' => [
-                        'users' => $limits['users'] !== null && $userCount >= $limits['users'],
-                        'clients' => $limits['clients'] !== null && $clientCount >= $limits['clients'],
-                        'projects' => $limits['projects'] !== null && $projectCount >= $limits['projects'],
-                        'ai_docs' => $limits['ai_docs_per_month'] !== null && $aiUsage >= $limits['ai_docs_per_month'],
-                        'transcription' => $transcriptionLimitMessage !== null,
-                    ],
-                    // Shown in place of Start Capture / the upload row once the month's pooled
-                    // transcription allowance is used up — see Organization::transcriptionLimitMessage().
-                    'transcription_limit_message' => $transcriptionLimitMessage,
-                ];
-            }
-        }
+        $orgMembership = fn (): ?array => $user && is_string($activeOrgId)
+            ? $this->membershipFor($activeOrgId)
+            : null;
 
         // Same "org-admin, project-lead, or super-admin" gate ImportWizardController::index()
         // filters its manageable-projects list by before counting pending imports — for those
@@ -150,14 +123,12 @@ class HandleInertiaRequests extends Middleware
         // does (identical result there, since every project shares the one active org). Shared
         // globally (not just on the Import Wizard page) since the sidebar badge that reads this
         // renders on every page.
-        $pendingImportsCount = 0;
-
-        if ($user && $activeOrgId && ($isSuperAdmin || array_intersect($roles, ['org-admin', 'project-lead']) !== [])) {
-            $pendingImportsCount = PendingImport::whereHas(
+        $pendingImportsCount = fn (): int => $user && $activeOrgId && ($isSuperAdmin || array_intersect($roles, ['org-admin', 'project-lead']) !== [])
+            ? PendingImport::whereHas(
                 'project.client',
                 fn ($query) => $query->where('organization_id', $activeOrgId)
-            )->count();
-        }
+            )->count()
+            : 0;
 
         return [
             ...parent::share($request),
@@ -172,8 +143,8 @@ class HandleInertiaRequests extends Middleware
                     'timezone' => $user->timezone,
                     'is_super' => $isSuperAdmin,
                     'roles' => $roles,
-                    'organizations' => $user->organizations->pluck('id')->map(fn ($id) => (string) $id),
-                    'clients' => $user->clients->pluck('id')->map(fn ($id) => (string) $id),
+                    'organizations' => $user->organizations->map(fn (Organization $organization): string => $organization->id)->values(),
+                    'clients' => $user->clients->map(fn (Client $client): string => $client->id)->values(),
                 ] : null,
                 'active_org_id' => $activeOrgId,
                 'impersonating' => $impersonator ? ['id' => $impersonator->id, 'name' => $impersonator->name] : null,
@@ -193,6 +164,70 @@ class HandleInertiaRequests extends Middleware
             'session' => [
                 'lifetime_minutes' => Config::integer('session.lifetime'),
             ],
+        ];
+    }
+
+    /**
+     * The active organization's tier, settings, limits and usage for the sidebar and upgrade
+     * prompts. Tier and settings are read fresh; the usage counts take several aggregate queries,
+     * so they are cached for MEMBERSHIP_CACHE_SECONDS per organization. What's shown can lag
+     * that long behind a new project or user, but the limits themselves are enforced separately
+     * by MembershipGuard.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function membershipFor(string $organizationId): ?array
+    {
+        $org = Organization::find($organizationId);
+
+        if (! $org) {
+            return null;
+        }
+
+        $limits = $org->tierLimits();
+
+        /** @var array{users: int, clients: int, projects: int, ai_docs: int, transcription_seconds: int} $usage */
+        $usage = Cache::remember(
+            Organization::usageCacheKey($org->id),
+            self::MEMBERSHIP_CACHE_SECONDS,
+            fn (): array => [
+                'users' => $org->currentUserCount(),
+                'clients' => $org->currentClientCount(),
+                'projects' => $org->currentProjectCount(),
+                'ai_docs' => $org->currentMonthAiUsage(),
+                'transcription_seconds' => $org->currentMonthTranscriptionSeconds(),
+            ],
+        );
+
+        $transcriptionSecondsLimit = $org->transcriptionSecondsLimit($usage['users']);
+        $transcriptionLimitMessage = $transcriptionSecondsLimit !== null && $usage['transcription_seconds'] >= $transcriptionSecondsLimit
+            ? $org->transcriptionLimitMessage()
+            : null;
+
+        return [
+            'tier' => $org->membership_tier,
+            'tier_label' => $org->tierLabel(),
+            'uses_external_due_dates' => $org->uses_external_due_dates,
+            'uses_task_start_dates' => $org->uses_task_start_dates,
+            'limits' => $limits,
+            'usage' => [
+                'users' => $usage['users'],
+                'clients' => $usage['clients'],
+                'projects' => $usage['projects'],
+                'ai_docs_this_month' => $usage['ai_docs'],
+                'transcription_seconds_this_month' => $usage['transcription_seconds'],
+                'transcription_seconds_limit' => $transcriptionSecondsLimit,
+            ],
+            'at_limit' => [
+                'users' => $limits['users'] !== null && $usage['users'] >= $limits['users'],
+                'clients' => $limits['clients'] !== null && $usage['clients'] >= $limits['clients'],
+                'projects' => $limits['projects'] !== null && $usage['projects'] >= $limits['projects'],
+                'ai_docs' => $limits['ai_docs_per_month'] !== null && $usage['ai_docs'] >= $limits['ai_docs_per_month'],
+                'transcription' => $transcriptionLimitMessage !== null,
+            ],
+            // Shown in place of Start Capture / the upload row once the month's pooled
+            // transcription allowance is used up — see Organization::transcriptionLimitMessage().
+            'transcription_limit_message' => $transcriptionLimitMessage,
         ];
     }
 

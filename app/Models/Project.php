@@ -27,6 +27,15 @@ class Project extends Model implements HasMedia
 {
     use HasUuids, InteractsWithMedia;
 
+    /**
+     * Keeps the organization's cached usage counts current (see Organization::forgetUsage()).
+     */
+    protected static function booted(): void
+    {
+        static::created(fn (Project $project) => Organization::forgetUsage($project->client?->organization_id));
+        static::deleted(fn (Project $project) => Organization::forgetUsage($project->client?->organization_id));
+    }
+
     protected $fillable = [
         'name',
         'description',

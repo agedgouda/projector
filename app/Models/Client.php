@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -21,6 +22,15 @@ use Spatie\MediaLibrary\InteractsWithMedia;
 class Client extends Model implements HasMedia
 {
     use HasUuids, InteractsWithMedia;
+
+    /**
+     * Keeps the organization's cached usage counts current (see Organization::forgetUsage()).
+     */
+    protected static function booted(): void
+    {
+        static::created(fn (Client $client) => Organization::forgetUsage($client->organization_id));
+        static::deleted(fn (Client $client) => Organization::forgetUsage($client->organization_id));
+    }
 
     protected $fillable = [
         'organization_id',
@@ -59,12 +69,17 @@ class Client extends Model implements HasMedia
 
     /**
      * Get the organization that owns the client.
+     *
+     * @return BelongsTo<Organization, $this>
      */
     public function organization(): BelongsTo
     {
         return $this->belongsTo(Organization::class);
     }
 
+    /**
+     * @return HasMany<Project, $this>
+     */
     public function projects(): HasMany
     {
         return $this->hasMany(Project::class);
@@ -72,6 +87,8 @@ class Client extends Model implements HasMedia
 
     /**
      * Direct user associations (useful for Consultants or specific project access)
+     *
+     * @return BelongsToMany<User, $this>
      */
     public function users(): BelongsToMany
     {
@@ -80,8 +97,11 @@ class Client extends Model implements HasMedia
 
     /**
      * Scope: Visibility logic for the new Hierarchy
+     *
+     * @param  Builder<Client>  $query
+     * @return Builder<Client>
      */
-    public function scopeVisibleTo($query, User $user)
+    public function scopeVisibleTo(Builder $query, User $user): Builder
     {
         // 1. Global Super Admin sees everything across all orgs
         if ($user->hasRole('super-admin')) {

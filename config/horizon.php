@@ -227,14 +227,17 @@ return [
     ],
 
     'environments' => [
+        // Sized for a 1-CPU, 2 GB server that also runs Octane, Reverb and Postgres: more queue
+        // workers than this would compete with web requests for CPU and memory. Raise them from
+        // the environment when the server grows.
         'production' => [
             'supervisor-1' => [
-                'maxProcesses' => 10,
+                'maxProcesses' => (int) env('HORIZON_MAX_PROCESSES', 2),
                 'balanceMaxShift' => 1,
                 'balanceCooldown' => 3,
             ],
             'supervisor-recordings' => [
-                'maxProcesses' => 3,
+                'maxProcesses' => (int) env('HORIZON_RECORDINGS_MAX_PROCESSES', 1),
             ],
         ],
 
