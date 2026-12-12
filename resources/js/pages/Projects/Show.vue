@@ -424,9 +424,10 @@ const switchProject = (projectId: number | string) => {
 // Switching tabs is client-side only: every tab is drawn from data the page already has, so
 // re-fetching the whole project (switcher list, every document, the board) just to show another
 // tab cost a full server round trip each time. The URL's ?tab= and the last_active_tab cookie
-// are updated so a refresh or the next project visit opens the same tab. Only the two tabs
-// whose data is fetched separately ask the server for anything: Calendar refreshes
-// calendarItems, Recordings loads recordingsData (served from the server's cache).
+// are updated so a refresh or the next project visit opens the same tab. calendarItems arrives
+// as a deferred prop with the page (and is reloaded after edits that re-date tasks), and
+// recordingsData is fetched only the first time Recordings is opened — after that, "Check for
+// new recordings" or a page reload refreshes it.
 const updateTab = (tab: string) => {
     activeTab.value = tab;
     setPersistentCookie('last_active_tab', tab);
@@ -442,9 +443,11 @@ const updateTab = (tab: string) => {
         preserveScroll: true,
     });
 
-    if (tab === 'calendar') {
-        router.reload({ only: ['calendarItems'] });
-    } else if (tab === 'recordings') {
+    if (
+        tab === 'recordings' &&
+        props.recordingsData === undefined &&
+        !isRefreshingRecordings.value
+    ) {
         loadRecordings(false);
     }
 };
