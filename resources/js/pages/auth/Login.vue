@@ -6,13 +6,19 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
+import {
+    loginWithPasskey,
+    PasskeyCancelledError,
+    passkeyErrorMessage,
+    passkeysSupported,
+} from '@/lib/passkeys';
 import AuthBase from '@/layouts/auth/AuthBrandLayout.vue';
 import { register } from '@/routes';
 import { request } from '@/routes/password';
 import { Head, useForm, usePage } from '@inertiajs/vue3';
 import axios from 'axios';
-import { Eye, EyeOff } from '@lucide/vue';
-import { computed, ref } from 'vue';
+import { Eye, EyeOff, KeyRound } from '@lucide/vue';
+import { computed, onMounted, ref } from 'vue';
 
 const showPassword = ref(false);
 
@@ -50,6 +56,28 @@ const submit = async () => {
     form.post('/login', {
         onFinish: () => form.reset('password'),
     });
+};
+
+const canUsePasskeys = ref(false);
+const passkeyProcessing = ref(false);
+const passkeyError = ref<string | null>(null);
+
+onMounted(() => {
+    canUsePasskeys.value = passkeysSupported();
+});
+
+const submitPasskey = async () => {
+    passkeyProcessing.value = true;
+    passkeyError.value = null;
+
+    try {
+        window.location.href = await loginWithPasskey(form.remember);
+    } catch (error) {
+        if (!(error instanceof PasskeyCancelledError)) {
+            passkeyError.value = passkeyErrorMessage(error);
+        }
+        passkeyProcessing.value = false;
+    }
 };
 </script>
 
@@ -141,6 +169,32 @@ const submit = async () => {
                     <Spinner v-if="form.processing" />
                     Log in
                 </Button>
+
+                <template v-if="canUsePasskeys">
+                    <div
+                        class="flex items-center gap-3 text-xs text-muted-foreground uppercase"
+                    >
+                        <span class="h-px flex-1 bg-border" />
+                        or
+                        <span class="h-px flex-1 bg-border" />
+                    </div>
+
+                    <div class="grid gap-2">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            class="w-full"
+                            :disabled="passkeyProcessing"
+                            data-test="passkey-login-button"
+                            @click="submitPasskey"
+                        >
+                            <Spinner v-if="passkeyProcessing" />
+                            <KeyRound v-else />
+                            Log in with a passkey
+                        </Button>
+                        <InputError :message="passkeyError ?? undefined" />
+                    </div>
+                </template>
             </div>
 
             <div

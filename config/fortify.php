@@ -117,6 +117,24 @@ return [
     'limiters' => [
         'login' => 'login',
         'two-factor' => 'two-factor',
+        'passkeys' => 'passkeys',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Passkeys
+    |--------------------------------------------------------------------------
+    |
+    | Browsers report the https origin, while APP_URL may be plain http
+    | locally (Herd redirects http to https), so both forms are allowed.
+    |
+    */
+
+    'passkeys' => [
+        'allowed_origins' => array_values(array_unique([
+            rtrim((string) env('APP_URL', 'http://localhost'), '/'),
+            preg_replace('#^http://#', 'https://', rtrim((string) env('APP_URL', 'http://localhost'), '/')),
+        ])),
     ],
 
     /*
@@ -151,6 +169,9 @@ return [
             'confirm' => true,
             'confirmPassword' => true,
             // 'window' => 0
+        ]),
+        Features::passkeys([
+            'confirmPassword' => true,
         ]),
     ],
 
