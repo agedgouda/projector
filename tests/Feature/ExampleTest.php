@@ -6,9 +6,9 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 uses(RefreshDatabase::class);
 
 it('redirects guests to the marketing site on any host other than the local Herd domain', function () {
-    $response = $this->get('https://projecthq.app/');
+    $response = $this->get('https://app.project-console.com/');
 
-    $response->assertRedirect('https://about.projecthq.app/');
+    $response->assertRedirect('https://project-console.com/');
 });
 
 it('redirects guests straight to the login form on the local Herd domain, which has no marketing site of its own', function () {
