@@ -12,7 +12,7 @@ it('accepts a stale asset chunk report without requiring auth', function () {
     $response = $this->postJson('/client-logs/stale-asset', [
         'chunk' => 'Documents/Create',
         'message' => 'Failed to fetch dynamically imported module',
-        'page_url' => 'https://projecthq.app/projects/1?tab=calendar',
+        'page_url' => 'https://app.project-console.com/projects/1?tab=calendar',
         'client_version' => 'old-hash',
     ]);
 

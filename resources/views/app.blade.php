@@ -41,9 +41,9 @@
 
         {{-- Rendered server-side so crawlers see it without running JS; collapses ?ref=... variants. --}}
         @if (request()->routeIs('register'))
-            <link rel="canonical" href="https://projecthq.app/register" />
+            <link rel="canonical" href="https://app.project-console.com/register" />
         @elseif (request()->routeIs('login'))
-            <link rel="canonical" href="https://projecthq.app/login" />
+            <link rel="canonical" href="https://app.project-console.com/login" />
         @endif
 
         <link rel="icon" href="/icon.svg" type="image/svg+xml">

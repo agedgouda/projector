@@ -7,13 +7,13 @@ uses(RefreshDatabase::class);
 it('points the register page at its canonical URL', function () {
     $this->get(route('register'))
         ->assertOk()
-        ->assertSee('<link rel="canonical" href="https://projecthq.app/register" />', false);
+        ->assertSee('<link rel="canonical" href="https://app.project-console.com/register" />', false);
 });
 
 it('points the login page at its canonical URL', function () {
     $this->get(route('login'))
         ->assertOk()
-        ->assertSee('<link rel="canonical" href="https://projecthq.app/login" />', false);
+        ->assertSee('<link rel="canonical" href="https://app.project-console.com/login" />', false);
 });
 
 it('adds no canonical link to other pages', function () {

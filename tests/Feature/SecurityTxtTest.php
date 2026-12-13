@@ -19,7 +19,7 @@ it('publishes a security.txt with the required fields', function () {
 
     expect($fields)->toHaveKeys(['Contact', 'Expires', 'Canonical'])
         ->and($fields['Contact'])->toStartWith('mailto:')
-        ->and($fields['Canonical'])->toBe('https://projecthq.app/.well-known/security.txt');
+        ->and($fields['Canonical'])->toBe('https://app.project-console.com/.well-known/security.txt');
 });
 
 it('has a security.txt that has not expired and expires within a year', function () {

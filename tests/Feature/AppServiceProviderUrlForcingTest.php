@@ -19,7 +19,7 @@ it('re-forces the root URL from the current APP_URL every time a queued job star
     URL::forceRootUrl('http://stale-worker-boot-host.test');
     expect(url('/foo'))->toStartWith('http://stale-worker-boot-host.test');
 
-    config(['app.url' => 'http://projecthq.app']);
+    config(['app.url' => 'http://app.project-console.com']);
     expect(url('/foo'))
         ->toStartWith('http://stale-worker-boot-host.test');
 
@@ -28,5 +28,5 @@ it('re-forces the root URL from the current APP_URL every time a queued job star
 
     event(new JobProcessing('redis', $job));
 
-    expect(url('/foo'))->toStartWith('http://projecthq.app');
+    expect(url('/foo'))->toStartWith('http://app.project-console.com');
 });

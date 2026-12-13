@@ -30,10 +30,10 @@ Click **Submit** at the bottom of the Permissions tab to save.
 On the **Settings** tab, under **OAuth 2**, add this **Redirect URI**:
 
 ```
-https://projecthq.app/organizations/dropbox/callback
+https://app.project-console.com/organizations/dropbox/callback
 ```
 
-For local development, see **Testing locally** below — Dropbox (like Slack and Google) requires a public HTTPS URL it can reach, which `projecthq.app` only is in production.
+For local development, see **Testing locally** below — Dropbox (like Slack and Google) requires a public HTTPS URL it can reach, which `app.project-console.com` only is in production.
 
 **About the redirect URI having no organization in it:** same reason as Slack's — Dropbox requires `redirect_uri` to exactly match one of the app's own pre-registered URIs, with no wildcard support, so a per-organization path can't be pre-registered for every organization that will ever connect. One fixed callback URL is shared by every organization, and Projector tracks which organization started the flow via session state (the `state` parameter, which also guards against CSRF) rather than the URL itself.
 
@@ -42,7 +42,7 @@ For local development, see **Testing locally** below — Dropbox (like Slack and
 Still on the **Settings** tab, under **Webhooks**, add this **URI**:
 
 ```
-https://projecthq.app/dropbox/events
+https://app.project-console.com/dropbox/events
 ```
 
 **About the verification handshake:** the moment you add this URI, Dropbox sends a one-time `GET` request with a `?challenge=` query parameter and expects it echoed back verbatim as plain text — `/dropbox/events` already implements this (see `App\Http\Controllers\Dropbox\EventsController::handle()`), so it should verify successfully as soon as the URI is reachable. This handshake carries no signature (unlike the actual change notifications that follow), so it works even before `DROPBOX_CLIENT_SECRET` (Step 3) is set.

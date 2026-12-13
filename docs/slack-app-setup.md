@@ -24,17 +24,17 @@ features:
     always_online: true
   slash_commands:
     - command: /task
-      url: https://projecthq.app/slack/commands
+      url: https://app.project-console.com/slack/commands
       description: Create a task from text
       usage_hint: "[description] — e.g. /task follow up with the client by Friday"
       should_escape: false
     - command: /events
-      url: https://projecthq.app/slack/commands
+      url: https://app.project-console.com/slack/commands
       description: Create an event from text
       usage_hint: "[description] — e.g. /events team offsite next Thursday"
       should_escape: false
     - command: /report
-      url: https://projecthq.app/slack/commands
+      url: https://app.project-console.com/slack/commands
       description: Post this project's task report as a file
       usage_hint: "[what you want] — e.g. /report Jane's high priority tasks due next week as a PDF"
       should_escape: false
@@ -49,8 +49,8 @@ features:
       description: Create a Projector event from this message
 oauth_config:
   redirect_urls:
-    - https://projecthq.app/organizations/slack/callback
-    - https://projecthq.app/settings/integrations/slack/callback
+    - https://app.project-console.com/organizations/slack/callback
+    - https://app.project-console.com/settings/integrations/slack/callback
   scopes:
     bot:
       - chat:write
@@ -67,18 +67,18 @@ oauth_config:
       - identity.team
 settings:
   event_subscriptions:
-    request_url: https://projecthq.app/slack/events
+    request_url: https://app.project-console.com/slack/events
     bot_events:
       - message.channels
   interactivity:
     is_enabled: true
-    request_url: https://projecthq.app/slack/interactivity
+    request_url: https://app.project-console.com/slack/interactivity
   org_deploy_enabled: false
   socket_mode_enabled: false
   token_rotation_enabled: false
 ```
 
-For local development, see **Testing locally** below — Slack (like Google) requires a public HTTPS URL it can reach, which `projecthq.app` only is in production.
+For local development, see **Testing locally** below — Slack (like Google) requires a public HTTPS URL it can reach, which `app.project-console.com` only is in production.
 
 **About the redirect URL having no organization in it:** Slack requires `redirect_uri` to exactly match one of the app's own pre-registered URLs — there's no wildcard support, so a per-organization path (e.g. `/organizations/{id}/slack/callback`) can't be registered ahead of time for every organization that will ever connect. Instead, one fixed callback URL is shared by every organization, and Projector tracks which organization started the flow via session state (the same `state` parameter that also guards against CSRF) rather than the URL itself. This is also why there's no `SLACK_REDIRECT_URI` env var to configure — the app derives this fixed URL from its own route rather than a per-environment setting, so it's automatically correct on whatever domain you're testing through.
 

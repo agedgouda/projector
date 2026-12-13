@@ -24,7 +24,7 @@ class DemoSandbox
     public const LIFETIME_HOURS = 24;
 
     /** Reserved (RFC 2606) so no demo account can ever receive real email. */
-    public const EMAIL_DOMAIN = 'demo.projecthq.invalid';
+    public const EMAIL_DOMAIN = 'demo.project-console.invalid';
 
     public function __construct(private readonly DemoSamples $samples) {}
 

@@ -11,7 +11,7 @@ const config: CapacitorConfig = {
     // Pointed at production for on-device testing ahead of the real deploy — swap back to
     // 'http://projector.test/app' + cleartext: true for local Herd testing in the
     // Simulator (a physical device can't resolve projector.test the way the Simulator can).
-    url: 'https://projecthq.app/app',
+    url: 'https://app.project-console.com/app',
     cleartext: false,
   },
 };

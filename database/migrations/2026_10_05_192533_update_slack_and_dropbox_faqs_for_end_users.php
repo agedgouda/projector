@@ -144,16 +144,16 @@ return new class extends Migration
                     - files.content.read — to download an imported file's actual content.
 
                     OAuth redirect URI (Settings tab, under "OAuth 2"):
-                    https://projecthq.app/organizations/dropbox/callback
+                    https://app.project-console.com/organizations/dropbox/callback
 
                     Webhook URI (Settings tab, under "Webhooks"):
-                    https://projecthq.app/dropbox/events
+                    https://app.project-console.com/dropbox/events
 
                     The moment you add the webhook URI, Dropbox sends a one-time verification request (a GET with a challenge parameter) and expects it echoed back as plain text — Projector already implements this, so it should verify successfully as soon as the URI is reachable.
 
                     If you change scopes after users have already connected: a previously-issued token only has whatever scopes existed at authorization time. Reconnecting from the organization's settings page again re-authorizes and overwrites the stored tokens with the full current scope set.
 
-                    For local development, projecthq.app in the URLs above needs to be a Herd Share URL instead — see the next question.
+                    For local development, app.project-console.com in the URLs above needs to be a Herd Share URL instead — see the next question.
                     TEXT,
                 'keywords' => 'dropbox, app, create, setup, permissions, scopes, oauth, webhook',
                 'order' => 10,
