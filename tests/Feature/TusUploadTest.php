@@ -193,7 +193,7 @@ it('saves the recording at Stop and assembles its audio in the background', func
 
     $response->assertCreated();
 
-    $intake = Document::where('metadata->recording_source', 'browser_capture')->firstOrFail();
+    $intake = Document::where('metadata->recording_source', 'browser_capture')->whereNull('parent_id')->firstOrFail();
     $meetingNotes = $this->project->documents()->where('parent_id', $intake->id)->firstOrFail();
     expect($response->json('recording.id'))->toBe($intake->id);
     expect($response->json('recording.notes_id'))->toBe($meetingNotes->id);
@@ -382,7 +382,7 @@ it('turns an uploaded video file into a recording that transcribes like a captur
 
     $response->assertCreated();
 
-    $intake = Document::where('metadata->recording_source', 'recording_upload')->firstOrFail();
+    $intake = Document::where('metadata->recording_source', 'recording_upload')->whereNull('parent_id')->firstOrFail();
     $meetingNotes = $this->project->documents()->where('parent_id', $intake->id)->firstOrFail();
     expect($intake->type)->toBe(config('workflow.intake_key'));
     expect($intake->name)->toBe('Weekly Sync');
