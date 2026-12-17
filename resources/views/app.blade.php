@@ -44,6 +44,7 @@
             <link rel="canonical" href="https://app.project-console.com/register" />
         @elseif (request()->routeIs('login'))
             <link rel="canonical" href="https://app.project-console.com/login" />
+            <meta name="robots" content="noindex, nofollow">
         @endif
 
         <link rel="icon" href="/icon.svg" type="image/svg+xml">
