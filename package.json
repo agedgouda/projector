@@ -11,7 +11,6 @@
         "lint": "eslint . --fix"
     },
     "devDependencies": {
-        "@capacitor/cli": "^9.2.0",
         "@eslint/js": "^10.0.1",
         "@laravel/echo-vue": "^2.6.3",
         "@laravel/vite-plugin-wayfinder": "^0.1.11",
@@ -34,9 +33,6 @@
         "vue-tsc": "3.4.1"
     },
     "dependencies": {
-        "@capacitor/android": "^8.6.3",
-        "@capacitor/core": "^8.6.3",
-        "@capacitor/ios": "^8.6.3",
         "@inertiajs/vue3": "^3.11.0",
         "@internationalized/date": "^3.12.4",
         "@lucide/vue": "^1.94.0",
