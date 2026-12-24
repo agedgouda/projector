@@ -123,19 +123,24 @@ class GoogleMeetMeetingDriver implements MeetingDriver, ProvidesRecordingAudio
                 return $conf;
             })
             ->filter(fn (array $conf): bool => $conf['has_transcript'] || $this->generatedRecordingsFor($token, $conf['name']) !== [])
-            ->map(fn ($conf) => [
-                'id' => $conf['name'],
-                'title' => 'Google Meet — '.($conf['startTime']
-                    ? (new \DateTime($conf['startTime'], new \DateTimeZone('UTC')))
-                        ->setTimezone(new \DateTimeZone('America/Los_Angeles'))
-                        ->format('m/d/Y g:ia')
-                    : now()->setTimezone('America/Los_Angeles')->format('m/d/Y')),
-                'started_at' => $conf['startTime'] ?? now()->toISOString(),
-                'duration_minutes' => isset($conf['startTime'], $conf['endTime'])
-                    ? (int) round((strtotime($conf['endTime']) - strtotime($conf['startTime'])) / 60)
-                    : 0,
-                'has_transcript' => $conf['has_transcript'],
-            ])
+            ->map(function (array $conf): array {
+                $startTime = is_string($conf['startTime'] ?? null) ? $conf['startTime'] : null;
+                $endTime = is_string($conf['endTime'] ?? null) ? $conf['endTime'] : null;
+
+                return [
+                    'id' => $conf['name'],
+                    'title' => 'Google Meet — '.($startTime
+                        ? (new \DateTime($startTime, new \DateTimeZone('UTC')))
+                            ->setTimezone(new \DateTimeZone('America/Los_Angeles'))
+                            ->format('m/d/Y g:ia')
+                        : now()->setTimezone('America/Los_Angeles')->format('m/d/Y')),
+                    'started_at' => $startTime ?? now()->toIso8601ZuluString('microsecond'),
+                    'duration_minutes' => $startTime !== null && $endTime !== null
+                        ? (int) round((strtotime($endTime) - strtotime($startTime)) / 60)
+                        : 0,
+                    'has_transcript' => $conf['has_transcript'],
+                ];
+            })
             ->values()
             ->all();
     }
