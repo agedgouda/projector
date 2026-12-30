@@ -184,7 +184,10 @@
                 @if ($usesTaskStartDates)
                     <th>Start Date</th>
                 @endif
-                <th>{{ $isDoneMode ? 'Done Date' : 'Due Date' }}</th>
+                <th>{{ $dateHeader }}</th>
+                @if ($usesExternalDueDates)
+                    <th>External Due Date</th>
+                @endif
                 <th>Priority</th>
                 <th>Tags</th>
                 @if ($includeDetails)
@@ -213,6 +216,9 @@
                         <td>{{ $task->start_at ? \Illuminate\Support\Carbon::parse($task->start_at)->format('m/d/Y') : '—' }}</td>
                     @endif
                     <td>{{ $dueOrDoneValue ? \Illuminate\Support\Carbon::parse($dueOrDoneValue)->format('m/d/Y') : '—' }}</td>
+                    @if ($usesExternalDueDates)
+                        <td>{{ $task->external_due_at ? \Illuminate\Support\Carbon::parse($task->external_due_at)->format('m/d/Y') : '—' }}</td>
+                    @endif
                     <td>{{ $task->priority ? ucfirst($task->priority) : '—' }}</td>
                     <td>{{ $task->categories->isNotEmpty() ? $task->categories->pluck('name')->implode(', ') : '—' }}</td>
                     @if ($includeDetails)
@@ -221,7 +227,7 @@
                 </tr>
             @empty
                 <tr>
-                    <td colspan="{{ 6 + ($hasSubprojects ? 1 : 0) + ($usesTaskStartDates ? 1 : 0) + ($includeDetails ? 1 : 0) }}">No tasks match those filters.</td>
+                    <td colspan="{{ 6 + ($hasSubprojects ? 1 : 0) + ($usesTaskStartDates ? 1 : 0) + ($usesExternalDueDates ? 1 : 0) + ($includeDetails ? 1 : 0) }}">No tasks match those filters.</td>
                 </tr>
             @endforelse
         </tbody>

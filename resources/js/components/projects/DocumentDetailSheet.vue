@@ -2,6 +2,7 @@
 import CommentSection from '@/components/comments/CommentSection.vue';
 import ConfirmDeleteModal from '@/components/ConfirmDeleteModal.vue';
 import DateField from '@/components/DateField.vue';
+import EmailTrail from '@/components/emails/EmailTrail.vue';
 import { Button } from '@/components/ui/button';
 import {
     Popover,
@@ -1396,6 +1397,21 @@ const handleUpdate = (field: string, value: any) => {
                                         : 'Save'
                                 }}
                             </Button>
+                        </div>
+
+                        <div
+                            v-if="mode !== 'create' && !isEvent"
+                            class="mt-10 border-t border-gray-100 pt-8 dark:border-gray-800"
+                        >
+                            <h4
+                                class="mb-4 text-[11px] font-black tracking-widest text-gray-400 uppercase"
+                            >
+                                Emails
+                            </h4>
+                            <EmailTrail
+                                :project-id="String(document!.project_id)"
+                                :document-id="document!.id"
+                            />
                         </div>
 
                         <div

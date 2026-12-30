@@ -35,6 +35,8 @@ class Document extends Model implements HasMedia
 {
     use HasNeighbors, HasUuids, InteractsWithMedia;
 
+    public const EMAILS_COLLECTION = 'emails';
+
     protected $keyType = 'string';
 
     public $incrementing = false;
@@ -228,6 +230,9 @@ class Document extends Model implements HasMedia
      * Source audio for a mobile-recorded note, pending transcription. Kept on the private
      * 'local' disk (never public) — recorded meeting audio is sensitive and only ever needs
      * to be streamed back to its owner via an authenticated route, not linked directly.
+     *
+     * Emails kept on a task (see EmailTaskCreator) are private for the same reason, and are only
+     * served through TaskEmailController.
      */
     public function registerMediaCollections(): void
     {
@@ -235,5 +240,7 @@ class Document extends Model implements HasMedia
             ->useDisk('local')
             ->singleFile()
             ->acceptsMimeTypes(explode(',', RecordingIntakeService::RECORDING_MIMES));
+
+        $this->addMediaCollection(self::EMAILS_COLLECTION)->useDisk('local');
     }
 }

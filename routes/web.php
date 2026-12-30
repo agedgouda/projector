@@ -44,6 +44,7 @@ use App\Http\Controllers\RecordingRecoveryController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\TaskController;
+use App\Http\Controllers\TaskEmailController;
 use App\Http\Controllers\TaskListImportController;
 use App\Http\Controllers\TusUploadController;
 use App\Http\Controllers\UserController;
@@ -422,6 +423,21 @@ Route::middleware(['auth'])->group(function () {
                 ->name('documents.exportWord');
             Route::get('/documents/{document}/export-google-doc', [DocumentController::class, 'exportGoogleDoc'])
                 ->name('documents.exportGoogleDoc');
+
+            Route::post('/task-emails', [TaskEmailController::class, 'createTask'])
+                ->middleware('throttle:20,1')
+                ->name('task-emails.store');
+            Route::get('/documents/{document}/emails', [TaskEmailController::class, 'index'])
+                ->name('documents.emails.index');
+            Route::post('/documents/{document}/emails', [TaskEmailController::class, 'store'])
+                ->middleware('throttle:20,1')
+                ->name('documents.emails.store');
+            Route::get('/documents/{document}/emails/{email}', [TaskEmailController::class, 'download'])
+                ->whereNumber('email')
+                ->name('documents.emails.download');
+            Route::get('/documents/{document}/emails/{email}/attachments/{index}', [TaskEmailController::class, 'attachment'])
+                ->whereNumber(['email', 'index'])
+                ->name('documents.emails.attachment');
 
             Route::post('/task-lists/analyze', [TaskListImportController::class, 'analyze'])
                 ->name('task-lists.analyze');

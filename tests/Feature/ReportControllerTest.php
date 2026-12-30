@@ -8,8 +8,10 @@ use App\Models\Organization;
 use App\Models\OrganizationInvitation;
 use App\Models\Project;
 use App\Models\User;
+use App\Services\Reports\TaskReportBuilder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\View;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpWord\PhpWord;
 use Spatie\Permission\Models\Role;
@@ -612,6 +614,80 @@ it('exports the pdf with both due-date columns and the details column when the o
 
     $response->assertOk();
     expect($response->headers->get('Content-Type'))->toBe('application/pdf');
+});
+
+/**
+ * The task report's text in each layout: the rows shared by Excel, CSV and Google, the Word file,
+ * and the PDF's HTML.
+ *
+ * @return array{rows: string, word: string, pdf: string}
+ */
+function exportedReportText(Project $project, User $user, string $mode = 'due'): array
+{
+    $builder = app(TaskReportBuilder::class);
+    [$tasks, $includeDetails, $projectNames, $mode] = $builder->tasksForExport(['mode' => $mode], $project->fresh());
+
+    $path = tempnam(sys_get_temp_dir(), 'docx');
+    file_put_contents($path, test()->actingAs($user)
+        ->get(route('projects.reports.tasks.exportWord', $project).'?mode='.$mode)
+        ->assertOk()
+        ->streamedContent());
+    $zip = new ZipArchive;
+    $zip->open($path);
+    $word = strip_tags(str_replace('</w:t>', '|', (string) $zip->getFromName('word/document.xml')));
+    $zip->close();
+    unlink($path);
+
+    $pdfData = [];
+    View::composer('pdfs.task-report', function ($view) use (&$pdfData) {
+        $pdfData = $view->getData();
+    });
+    test()->actingAs($user)->get(route('projects.reports.tasks.exportPdf', $project).'?mode='.$mode)->assertOk();
+
+    return [
+        'rows' => $builder->csvContents($project->fresh(), $tasks, $includeDetails, $projectNames, $mode),
+        'word' => $word,
+        'pdf' => view('pdfs.task-report', $pdfData)->render(),
+    ];
+}
+
+it('includes external due dates in every export format when the org uses them', function () {
+    $this->org->update(['uses_external_due_dates' => true]);
+    Document::create(['project_id' => $this->project->id, 'name' => 'Launch', 'type' => 'action_items', 'content' => 'x', 'due_at' => '2026-05-01', 'external_due_at' => '2026-04-25']);
+    setPermissionsTeamId($this->org->id);
+
+    foreach (exportedReportText($this->project, $this->orgAdmin) as $text) {
+        expect($text)->toContain('Internal Due Date')
+            ->toContain('External Due Date')
+            ->toContain('05/01/2026')
+            ->toContain('04/25/2026');
+    }
+
+    $excel = $this->actingAs($this->orgAdmin)->get(route('projects.reports.tasks.exportExcel', $this->project))->assertOk();
+    expect(readExcelColumn($excel->streamedContent(), 'E', 1))->toBe(['04/25/2026']);
+});
+
+it('keeps external due dates in the exports in done mode', function () {
+    $this->org->update(['uses_external_due_dates' => true]);
+    $task = Document::create(['project_id' => $this->project->id, 'name' => 'Launch', 'type' => 'action_items', 'content' => 'x', 'external_due_at' => '2026-04-25']);
+    $task->update(['task_status' => 'done']);
+    setPermissionsTeamId($this->org->id);
+
+    foreach (exportedReportText($this->project, $this->orgAdmin, 'done') as $text) {
+        expect($text)->toContain('Done Date')->toContain('External Due Date')->toContain('04/25/2026');
+    }
+});
+
+it('leaves external due dates out of the exports when the org does not use them', function () {
+    Document::create(['project_id' => $this->project->id, 'name' => 'Launch', 'type' => 'action_items', 'content' => 'x', 'due_at' => '2026-05-01', 'external_due_at' => '2026-04-25']);
+    setPermissionsTeamId($this->org->id);
+
+    foreach (exportedReportText($this->project, $this->orgAdmin) as $text) {
+        expect($text)->toContain('Due Date')
+            ->not->toContain('Internal Due Date')
+            ->not->toContain('External Due Date')
+            ->not->toContain('04/25/2026');
+    }
 });
 
 it('exports the filtered tasks as a word document', function () {

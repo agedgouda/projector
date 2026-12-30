@@ -292,6 +292,30 @@ class TaskReportBuilder
         return (bool) $project->client?->organization?->uses_task_start_dates;
     }
 
+    /**
+     * Whether the report shows an External Due column — the same organization setting the
+     * on-screen table follows (see TaskReport.vue).
+     */
+    public function usesExternalDueDates(Project $project): bool
+    {
+        $project->loadMissing('client.organization');
+
+        return (bool) $project->client?->organization?->uses_external_due_dates;
+    }
+
+    /**
+     * The main date column's heading, named as on screen: the due date is only called internal
+     * when there's an external one next to it.
+     */
+    public function dateHeader(Project $project, string $mode): string
+    {
+        if ($mode === 'done') {
+            return 'Done Date';
+        }
+
+        return $this->usesExternalDueDates($project) ? 'Internal Due Date' : 'Due Date';
+    }
+
     private function taskId(Document $task): string
     {
         $key = $task->getKey();
@@ -302,7 +326,7 @@ class TaskReportBuilder
     /**
      * The column set/formatting shared by the Excel, CSV, and Google exports: Name, Status,
      * Assignee, Start Date (orgs that track start dates), Due Date (Done Date in done mode),
-     * Priority, Tags — led by Project when the report spans sub-projects, and followed by
+     * External Due Date (orgs that track external due dates), Priority, Tags — led by Project when the report spans sub-projects, and followed by
      * Details when asked for.
      *
      * @param  Collection<int, Document>  $tasks
@@ -315,18 +339,23 @@ class TaskReportBuilder
 
         $project->loadMissing('kanbanColumns');
         $usesTaskStartDates = $this->usesTaskStartDates($project);
+        $usesExternalDueDates = $this->usesExternalDueDates($project);
 
         $headers = $hasSubprojects ? ['Project'] : [];
         array_push($headers, 'Name', 'Status', 'Assignee');
         if ($usesTaskStartDates) {
             $headers[] = 'Start Date';
         }
-        array_push($headers, $mode === 'done' ? 'Done Date' : 'Due Date', 'Priority', 'Tags');
+        $headers[] = $this->dateHeader($project, $mode);
+        if ($usesExternalDueDates) {
+            $headers[] = 'External Due Date';
+        }
+        array_push($headers, 'Priority', 'Tags');
         if ($includeDetails) {
             $headers[] = 'Details';
         }
 
-        $rows = $tasks->map(function (Document $task) use ($project, $includeDetails, $hasSubprojects, $projectNames, $mode, $usesTaskStartDates) {
+        $rows = $tasks->map(function (Document $task) use ($project, $includeDetails, $hasSubprojects, $projectNames, $mode, $usesTaskStartDates, $usesExternalDueDates) {
             $row = [];
             if ($hasSubprojects) {
                 $row[] = $projectNames[$task->project_id] ?? '—';
@@ -338,6 +367,9 @@ class TaskReportBuilder
                 $row[] = $this->formatDate($task->start_at);
             }
             $row[] = $this->formatDate($this->dueOrDoneDateValue($task, $mode));
+            if ($usesExternalDueDates) {
+                $row[] = $this->formatDate($task->external_due_at);
+            }
             $row[] = $task->priority ? ucfirst($task->priority) : '—';
             $row[] = $this->tagsLabel($task);
             if ($includeDetails) {
@@ -434,7 +466,9 @@ class TaskReportBuilder
             'columns' => $project->kanbanColumns,
             'includeDetails' => $includeDetails,
             'isDoneMode' => $mode === 'done',
+            'dateHeader' => $this->dateHeader($project, $mode),
             'usesTaskStartDates' => (bool) $organization?->uses_task_start_dates,
+            'usesExternalDueDates' => $this->usesExternalDueDates($project),
             'hasSubprojects' => count($projectNames) > 1,
             'projectNames' => $projectNames,
             'logoPath' => $project->getFirstMedia('logo')?->getPath(),

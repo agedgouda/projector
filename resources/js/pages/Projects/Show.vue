@@ -15,7 +15,7 @@ import ImportTaskListOptions from '@/pages/Projects/Partials/ImportTaskListOptio
 import { Deferred, router, usePage } from '@inertiajs/vue3';
 import { onKeyStroke, useDebounceFn, useEventListener } from '@vueuse/core';
 import axios from 'axios';
-import { PlusIcon, RefreshCw, ShieldAlert, Upload } from '@lucide/vue';
+import { Mail, PlusIcon, RefreshCw,ShieldAlert, Upload } from '@lucide/vue';
 import {
     computed,
     onBeforeUnmount,
@@ -33,6 +33,7 @@ import { useKanbanBoard } from '@/composables/kanban/useKanbanBoard';
 import { useAiProcessing } from '@/composables/useAiProcessing';
 import { useDocumentActions } from '@/composables/useDocumentActions';
 import { useEchoWatchdog } from '@/composables/useEchoWatchdog';
+import { emailUploadError, useEmailDrop } from '@/composables/useEmailDrop';
 import {
     BANNER_PRIORITY,
     useGlobalProcessingBanner,
@@ -53,6 +54,7 @@ import {
 import { setPersistentCookie } from '@/lib/utils';
 import projectDocumentsRoutes from '@/routes/projects/documents/index';
 import projectRoutes from '@/routes/projects/index';
+import taskEmailRoutes from '@/routes/projects/task-emails';
 
 // UI Components
 import DocumentDetailSheet from '@/components/projects/DocumentDetailSheet.vue';
@@ -678,6 +680,41 @@ const handleTaskCreated = (doc: ProjectDocument) => {
     }
 };
 
+// Each email dropped on the board becomes a task. A single one opens right away, so the title,
+// assignee and due date read from it can be checked.
+const isCreatingFromEmail = ref(false);
+const createTasksFromEmails = async (files: File[]) => {
+    if (!props.currentProject || isCreatingFromEmail.value) return;
+
+    const url = taskEmailRoutes.store.url({ project: props.currentProject.id });
+    const created: ProjectDocument[] = [];
+    isCreatingFromEmail.value = true;
+
+    for (const file of files) {
+        const toastId = toast.loading(`Creating a task from ${file.name}…`);
+        const formData = new FormData();
+        formData.append('file', file);
+        try {
+            const { data } = await axios.post<ProjectDocument>(url, formData);
+            handleTaskCreated(data);
+            created.push(data);
+            toast.success('Task created from email', { id: toastId });
+        } catch (error) {
+            toast.error(emailUploadError(error), { id: toastId });
+        }
+    }
+
+    isCreatingFromEmail.value = false;
+    if (files.length === 1 && created.length === 1 && !isSheetOpen.value) {
+        openDetail(created[0]);
+    }
+};
+
+const { isDraggingEmail, chooseEmails, emailDropHandlers } = useEmailDrop(
+    createTasksFromEmails,
+    () => !!props.currentProject && !props.currentProject.inactive,
+);
+
 const isReactivateModalOpen = ref(false);
 const isReactivating = ref(false);
 
@@ -845,7 +882,20 @@ watch(
                 </button>
             </div>
 
-            <div v-show="activeTab === 'tasks'">
+            <div
+                v-show="activeTab === 'tasks'"
+                class="relative"
+                v-on="emailDropHandlers"
+            >
+                <div
+                    v-if="isDraggingEmail"
+                    class="pointer-events-none absolute inset-0 z-20 flex items-start justify-center rounded-2xl border-2 border-dashed border-projector-primary-500 bg-projector-primary-50/80 pt-24 text-sm font-bold text-projector-primary-600 dark:bg-projector-primary-950/80 dark:text-projector-primary-400"
+                >
+                    <span class="flex items-center gap-2">
+                        <Mail class="h-5 w-5" />
+                        Drop the email to create a task
+                    </span>
+                </div>
                 <!-- Reports shows this same button (see the Reports tab further down) since
                      it's the same underlying task data, just viewed as a report — the Teleport
                      itself lives here regardless of which of the two tabs is active. -->
@@ -854,6 +904,16 @@ watch(
                     :to="tabActionsTarget"
                     :disabled="activeTab !== 'tasks' && activeTab !== 'reports'"
                 >
+                    <Button
+                        v-if="!currentProject.inactive"
+                        variant="outline"
+                        :disabled="isCreatingFromEmail"
+                        @click="chooseEmails"
+                        class="h-11 rounded-xl px-6 font-bold whitespace-nowrap"
+                    >
+                        <Mail class="mr-2 h-4 w-4" />
+                        Import Email
+                    </Button>
                     <Button
                         v-if="!currentProject.inactive && canManageTranscripts"
                         variant="outline"

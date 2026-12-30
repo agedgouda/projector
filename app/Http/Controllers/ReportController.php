@@ -141,6 +141,7 @@ class ReportController extends Controller
 
         $project->loadMissing('kanbanColumns', 'client.organization');
         $usesTaskStartDates = (bool) $project->client?->organization?->uses_task_start_dates;
+        $usesExternalDueDates = $this->reports()->usesExternalDueDates($project);
 
         $phpWord = new PhpWord;
         $section = $phpWord->addSection(['orientation' => 'landscape']);
@@ -166,7 +167,10 @@ class ReportController extends Controller
         if ($usesTaskStartDates) {
             $table->addCell(1600, $headerStyle)->addText('Start Date', $headerFontStyle);
         }
-        $table->addCell(1600, $headerStyle)->addText($mode === 'done' ? 'Done Date' : 'Due Date', $headerFontStyle);
+        $table->addCell(1600, $headerStyle)->addText($this->reports()->dateHeader($project, $mode), $headerFontStyle);
+        if ($usesExternalDueDates) {
+            $table->addCell(1600, $headerStyle)->addText('External Due Date', $headerFontStyle);
+        }
         $table->addCell(1400, $headerStyle)->addText('Priority', $headerFontStyle);
         $table->addCell(2200, $headerStyle)->addText('Tags', $headerFontStyle);
         if ($includeDetails) {
@@ -187,6 +191,9 @@ class ReportController extends Controller
                 $table->addCell(1600)->addText($this->formatDate($task->start_at), $cellFontStyle);
             }
             $table->addCell(1600)->addText($this->formatDate($this->dueOrDoneDateValue($task, $mode)), $cellFontStyle);
+            if ($usesExternalDueDates) {
+                $table->addCell(1600)->addText($this->formatDate($task->external_due_at), $cellFontStyle);
+            }
             $table->addCell(1400)->addText($task->priority ? ucfirst($task->priority) : '—', $cellFontStyle);
             $table->addCell(2200)->addText($this->tagsLabel($task), $cellFontStyle);
             if ($includeDetails) {

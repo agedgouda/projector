@@ -9,6 +9,7 @@ import { toast } from 'vue-sonner';
 // Layouts & Components
 import CommentSection from '@/components/comments/CommentSection.vue';
 import ConfirmDeleteModal from '@/components/ConfirmDeleteModal.vue';
+import EmailTrail from '@/components/emails/EmailTrail.vue';
 import RecordingProblemPanel, {
     type RecordingProblem,
 } from '@/components/recordings/RecordingProblemPanel.vue';
@@ -329,6 +330,25 @@ watch(
                     @add-tag="addTag"
                     @remove-tag="removeTag"
                 />
+
+                <div
+                    v-if="isTask(item.type)"
+                    class="mt-12 border-t border-slate-100 pt-10"
+                >
+                    <h3
+                        class="mb-6 flex items-center gap-2 text-[11px] font-black tracking-[0.2em] text-slate-700 uppercase dark:text-slate-400"
+                    >
+                        <div
+                            class="h-px w-4 bg-slate-400 dark:bg-slate-600"
+                        ></div>
+                        Emails
+                    </h3>
+                    <EmailTrail
+                        :project-id="project.id"
+                        :document-id="item.id"
+                        :read-only="project.inactive"
+                    />
+                </div>
 
                 <div class="mt-12 border-t border-slate-100 pt-10">
                     <h3
