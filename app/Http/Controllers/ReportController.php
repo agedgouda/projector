@@ -6,6 +6,7 @@ use App\Http\Controllers\Concerns\FormatsTaskFields;
 use App\Models\Document;
 use App\Models\Project;
 use App\Models\ReportFilterPreference;
+use App\Models\User;
 use App\Services\Google\GoogleExportService;
 use App\Services\Reports\TaskReportBuilder;
 use Illuminate\Http\JsonResponse;
@@ -67,7 +68,7 @@ class ReportController extends Controller
         Gate::authorize('view', $project);
 
         $preference = ReportFilterPreference::query()
-            ->where('user_id', $request->user()->id)
+            ->where('user_id', $this->signedInUser($request)->id)
             ->where('project_id', $project->id)
             ->first();
 
@@ -86,7 +87,7 @@ class ReportController extends Controller
         $filters = $request->validate($this->filterRules());
 
         ReportFilterPreference::updateOrCreate(
-            ['user_id' => $request->user()->id, 'project_id' => $project->id],
+            ['user_id' => $this->signedInUser($request)->id, 'project_id' => $project->id],
             ['filters' => $filters],
         );
 
@@ -103,7 +104,7 @@ class ReportController extends Controller
         Gate::authorize('view', $project);
 
         ReportFilterPreference::query()
-            ->where('user_id', $request->user()->id)
+            ->where('user_id', $this->signedInUser($request)->id)
             ->where('project_id', $project->id)
             ->delete();
 
@@ -238,7 +239,7 @@ class ReportController extends Controller
     {
         Gate::authorize('view', $project);
 
-        $accessToken = $service->getValidAccessToken($request->user());
+        $accessToken = $service->getValidAccessToken($this->signedInUser($request));
 
         if (! $accessToken) {
             return response()->json([
@@ -262,7 +263,7 @@ class ReportController extends Controller
     {
         Gate::authorize('view', $project);
 
-        $accessToken = $service->getValidAccessToken($request->user());
+        $accessToken = $service->getValidAccessToken($this->signedInUser($request));
 
         if (! $accessToken) {
             return response()->json([
@@ -325,6 +326,15 @@ class ReportController extends Controller
         ]);
 
         return $this->reports()->tasksForExport($validated, $project);
+    }
+
+    private function signedInUser(Request $request): User
+    {
+        $user = $request->user();
+
+        abort_if($user === null, 401);
+
+        return $user;
     }
 
     private function reports(): TaskReportBuilder

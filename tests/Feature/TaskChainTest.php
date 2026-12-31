@@ -325,7 +325,7 @@ describe('exports', function () {
         expect(array_column(array_slice($rows, 1), 0))->toBe(['Build', 'Design', 'Docs', 'Solo', 'Test']);
     });
 
-    it('nests the PDF the same way, without the external due column', function () {
+    it('nests the PDF the same way, with the external due column', function () {
         $this->org->update(['uses_external_due_dates' => true]);
 
         $this->actingAs($this->admin)
@@ -341,6 +341,8 @@ describe('exports', function () {
             'columns' => $this->project->kanbanColumns,
             'includeDetails' => $includeDetails,
             'isDoneMode' => $mode === 'done',
+            'dateHeader' => 'Internal Due Date',
+            'usesExternalDueDates' => true,
             'usesTaskStartDates' => true,
             'hasSubprojects' => count($projectNames) > 1,
             'projectNames' => $projectNames,
@@ -349,7 +351,7 @@ describe('exports', function () {
             'footerImagePath' => null,
         ])->render();
 
-        expect($html)->not->toContain('External Due')
+        expect($html)->toContain('<th>External Due Date</th>')
             ->not->toContain('↳')
             ->toContain('padding-left: 36px');
     });

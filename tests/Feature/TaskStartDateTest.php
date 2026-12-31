@@ -297,6 +297,7 @@ describe('when the org tracks task start dates', function () {
             'columns' => $this->project->kanbanColumns,
             'includeDetails' => false,
             'isDoneMode' => false,
+            'dateHeader' => 'Due Date',
             'usesExternalDueDates' => false,
             'usesTaskStartDates' => true,
             'hasSubprojects' => false,

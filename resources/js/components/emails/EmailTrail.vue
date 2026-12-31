@@ -126,7 +126,9 @@ const fileSize = (bytes: number) =>
                 type="button"
                 class="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-white/5"
                 :aria-expanded="openEmailId === email.id"
-                @click="openEmailId = openEmailId === email.id ? null : email.id"
+                @click="
+                    openEmailId = openEmailId === email.id ? null : email.id
+                "
             >
                 <Mail class="h-4 w-4 shrink-0 text-slate-400" />
                 <span class="min-w-0 flex-1">
@@ -174,8 +176,9 @@ const fileSize = (bytes: number) =>
 
                 <p
                     class="max-h-96 overflow-y-auto leading-relaxed break-words whitespace-pre-wrap"
-                    >{{ email.text || 'This email has no text.' }}</p
                 >
+                    {{ email.text || 'This email has no text.' }}
+                </p>
 
                 <div class="flex flex-wrap gap-2">
                     <a

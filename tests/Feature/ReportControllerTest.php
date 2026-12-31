@@ -747,6 +747,26 @@ it('exports the filtered tasks as an excel workbook, with the details column onl
     expect(strlen($withDetails->streamedContent()))->toBeGreaterThan(strlen($withoutDetails->streamedContent()));
 });
 
+it('asks a signed-in user without a Google connection to connect before a Google export', function (string $routeName) {
+    setPermissionsTeamId($this->org->id);
+
+    $this->actingAs($this->orgAdmin)
+        ->getJson(route($routeName, $this->project))
+        ->assertStatus(428)
+        ->assertJson(['connect_url' => route('integrations.google.connect')]);
+})->with([
+    'sheet' => 'projects.reports.tasks.exportGoogleSheet',
+    'doc' => 'projects.reports.tasks.exportGoogleDoc',
+]);
+
+it('requires authentication for saved filters and Google exports', function (string $routeName) {
+    $this->getJson(route($routeName, $this->project))->assertUnauthorized();
+})->with([
+    'filters' => 'projects.reports.tasks.filters',
+    'sheet' => 'projects.reports.tasks.exportGoogleSheet',
+    'doc' => 'projects.reports.tasks.exportGoogleDoc',
+]);
+
 it('forbids exporting for a user unrelated to the project', function () {
     $outsider = User::factory()->create();
 

@@ -91,7 +91,7 @@ class ReportRequestParser
         $project->loadMissing('client.organization.users', 'client.organization.invitations', 'kanbanColumns');
         $organization = $project->client?->organization;
 
-        $people = $this->peopleByName($organization?->users ?? collect(), $organization?->invitations ?? collect());
+        $people = $this->peopleByName($organization->users ?? collect(), $organization->invitations ?? collect());
         $columns = $project->kanbanColumns;
         $categories = $project->familyCategories();
         $projectNames = $this->reports->projectNamesMap($project);
